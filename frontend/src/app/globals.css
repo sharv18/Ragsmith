@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Design tokens. Colour beyond the accent is reserved for status. */
+@theme inline {
+  --color-canvas: #101214;
+  --color-panel: #16191c;
+  --color-line: #272c31;
+  --color-ink: #e6e8ea;
+  --color-muted: #8d959d;
+  --color-accent: #e3a13b;
+  --color-ok: #4cb782;
+  --color-bad: #e5675f;
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  color-scheme: dark;
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-ink placeholder:text-muted;
+  }
+  .btn {
+    @apply rounded bg-accent px-3 py-1.5 font-medium text-canvas hover:brightness-110 disabled:opacity-50;
+  }
+  .label {
+    @apply mb-1 block text-xs text-muted;
+  }
+}
