@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.builder import router as builder_router
+from app.api.evaluation import router as evaluation_router
 from app.api.routes import router
 from app.api.runs import router as runs_router
 from app.core.errors import error_response, register_error_handlers
@@ -35,6 +36,7 @@ register_error_handlers(app)
 app.include_router(router)
 app.include_router(runs_router)
 app.include_router(builder_router)
+app.include_router(evaluation_router)
 
 MAX_BODY_BYTES = 1_500_000
 MAX_UPLOAD_BYTES = 4_100_000

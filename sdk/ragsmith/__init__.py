@@ -2,7 +2,9 @@
 
 import json
 import logging
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 __all__ = ["Client"]
@@ -21,7 +23,8 @@ class Client:
         if not base_url.startswith(("http://", "https://")):
             raise ValueError("base_url must start with http:// or https://")
         self._api_key = api_key.strip()  # copied keys often carry a newline
-        self._url = base_url.rstrip("/") + "/api/v1/ingest/runs"
+        self._base = base_url.rstrip("/") + "/api/v1/ingest"
+        self._url = self._base + "/runs"
         self._timeout = timeout
         self._opener = urllib.request.build_opener(_NoRedirect)
 
@@ -66,3 +69,34 @@ class Client:
         except Exception as error:
             log.warning("RAGSMITH run not recorded: %s", type(error).__name__)
         return None
+
+    def evaluate(self, dataset: str, rag, label: str = "SDK run") -> dict:
+        """Run your app on every question of a set and have RAGSMITH score it.
+
+        `rag(question)` returns {"chunks": [...], "answer": "..."}. Returns the run summary.
+        Unlike log_run this raises on failure, because you asked for a result.
+        """
+        data = self._call("/datasets/" + urllib.parse.quote(dataset, safe=""))
+        results = []
+        for case in data["cases"]:
+            started = time.perf_counter()
+            try:
+                output = rag(case["question"])
+                result = {"answer": output.get("answer"), "chunks": output.get("chunks") or []}
+            except Exception as error:
+                result = {"error": type(error).__name__}
+            result["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            results.append({"case_id": case["id"], **result})
+        return self._call("/evaluations", {"dataset_id": data["id"], "label": label, "results": results})
+
+    def _call(self, path: str, payload: dict | None = None) -> dict:
+        request = urllib.request.Request(
+            self._base + path,
+            data=None if payload is None else json.dumps(payload, allow_nan=False).encode(),
+            headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
+        )
+        try:
+            with self._opener.open(request, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(f"RAGSMITH {error.code}: {error.read(500).decode(errors='replace')}") from None

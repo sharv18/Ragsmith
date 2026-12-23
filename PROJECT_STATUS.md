@@ -1,7 +1,7 @@
 # RAGSMITH status
 
 ## Current phase
-Phase 3 (RAG Builder): complete. Phase 4 (evaluation) not yet planned.
+Phase 4 (evaluation), step 1 of 2 done, not committed: exact retrieval metrics. Step 2: LLM-judged metrics.
 
 ## Done
 - FastAPI `/api/v1`: health, list/create projects, one error format, request IDs, secret redaction.
@@ -11,6 +11,7 @@ Phase 3 (RAG Builder): complete. Phase 4 (evaluation) not yet planned.
 - Project API keys (hashed, revocable), `POST /api/v1/ingest/runs`, stored runs and chunks (migration `0002`).
 - Python SDK `sdk/ragsmith` (stdlib only, never raises), sample app `examples/sample_rag`.
 - Project page (black on white): Workbench (documents, chunking, indexes, ask), History, Connect your app.
+- Evaluate tab: JSON/CSV question sets, retrieval-only benchmark on an index, `Client.evaluate()` for connected apps, run comparison, hit rate / source recall / precision / latency (migration `0004`). Sample set: `examples/sample_rag/benchmark.json`.
 - RAG Builder: upload PDF/TXT/MD, chunk preview, local embeddings (`bge-small-en-v1.5`, `backend/.models`), immutable indexes, similarity/MMR retrieval, Groq answers saved as query runs (migration `0003`).
 
 ## Decisions
@@ -29,7 +30,7 @@ Phase 3 (RAG Builder): complete. Phase 4 (evaluation) not yet planned.
 5. Tests: `uv run pytest` in `backend`; `npm run lint` and `npm run build` in `frontend`.
 
 ## Known limitations
-- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0003` applied. Unit tests use SQLite.
+- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0004` applied. Unit tests use SQLite.
 - `.env` values override environment variables.
 - No authentication: local use only.
 - Vectors are stored as arrays and searched in Python (fine up to 5,000 chunks; no pgvector).
@@ -40,7 +41,7 @@ Phase 3 (RAG Builder): complete. Phase 4 (evaluation) not yet planned.
 - NVIDIA calls have no timeout or retry settings yet.
 
 ## Next
-Plan Phase 4 (evaluation engine).
+Phase 4 step 2: faithfulness, relevancy, correctness (RAGAS if it works with Groq), with background progress.
 
 ## Roadmap (restructured 2026-12-24)
 1. Foundation (done)

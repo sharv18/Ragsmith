@@ -73,3 +73,34 @@ export type Index = {
 
 export const post = <T,>(path: string, body: unknown) =>
   api<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+export type Dataset = {
+  id: string;
+  name: string;
+  cases: { id: string; question: string; expected_sources: string[] }[];
+};
+export type EvalSummary = {
+  id: string;
+  dataset_name: string;
+  label: string;
+  created_at: string;
+  summary: {
+    questions: number;
+    scored: number;
+    failed: number;
+    hit_rate: number | null;
+    recall: number | null;
+    precision: number | null;
+    latency_ms: number | null;
+  };
+};
+export type EvalResult = {
+  case_id: string;
+  question: string;
+  expected_sources: string[];
+  answer: string | null;
+  chunks: { source: string | null; content: string; score: number | null }[];
+  reasons: string[];
+  hit: boolean | null;
+};
+export type Eval = EvalSummary & { results: EvalResult[] };

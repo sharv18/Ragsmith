@@ -17,18 +17,24 @@ export function RunView({ run }: { run: Run }) {
         </p>
         {facts.length > 0 && <p className="mt-3 text-muted tabular-nums">{facts.join(", ")}</p>}
       </div>
-      <div>
-        <h3 className="mb-2 font-semibold">{run.chunks.length ? "Sources used" : "No chunks were reported"}</h3>
-        {run.chunks.map((chunk) => (
-          <details key={chunk.rank} open={chunk.rank === 1} className="border-t border-line py-2">
-            <summary className="cursor-pointer">
-              {chunk.rank}. {chunk.source ?? "Unnamed source"}
-              {chunk.score !== null && <span className="ml-2 text-muted tabular-nums">score {chunk.score}</span>}
-            </summary>
-            <p className="mt-2 rounded-md bg-panel p-3 leading-relaxed wrap-break-word whitespace-pre-wrap">{chunk.content}</p>
-          </details>
-        ))}
-      </div>
+      <Sources chunks={run.chunks} />
     </article>
+  );
+}
+
+export function Sources({ chunks }: { chunks: Pick<Run["chunks"][number], "content" | "source" | "score">[] }) {
+  return (
+    <div>
+      <h3 className="mb-2 font-semibold">{chunks.length ? "Sources used" : "No chunks were reported"}</h3>
+      {chunks.map((chunk, i) => (
+        <details key={i} open={i === 0} className="border-t border-line py-2">
+          <summary className="cursor-pointer">
+            {i + 1}. {chunk.source ?? "Unnamed source"}
+            {chunk.score !== null && <span className="ml-2 text-muted tabular-nums">score {chunk.score}</span>}
+          </summary>
+          <p className="mt-2 rounded-md bg-panel p-3 leading-relaxed wrap-break-word whitespace-pre-wrap">{chunk.content}</p>
+        </details>
+      ))}
+    </div>
   );
 }

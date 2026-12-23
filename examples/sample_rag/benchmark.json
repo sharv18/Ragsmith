@@ -1,0 +1,12 @@
+[
+  {"question": "How much does the Pro plan cost?", "expected_sources": ["billing.md"], "expected_answer": "8 dollars per month"},
+  {"question": "Can I get my money back after three weeks?", "expected_sources": ["billing.md"], "expected_answer": "No, full refunds are within 14 days"},
+  {"question": "How many notebooks can I have without paying?", "expected_sources": ["billing.md"], "expected_answer": "3"},
+  {"question": "How often are my notes saved to the cloud?", "expected_sources": ["sync.md"], "expected_answer": "Every 30 seconds while online"},
+  {"question": "I wrote something on a plane with no internet. Is it lost?", "expected_sources": ["sync.md"], "expected_answer": "No, it uploads when the connection returns"},
+  {"question": "Two of my gadgets changed the same page while disconnected. Then what?", "expected_sources": ["sync.md"], "expected_answer": "Both versions are kept and the newer is a conflict copy"},
+  {"question": "Can your staff read what I write?", "expected_sources": ["security.md"], "expected_answer": "End-to-end encryption is not available"},
+  {"question": "How do I add a second step at login?", "expected_sources": ["security.md"], "expected_answer": "Settings, Account, Security"},
+  {"question": "I removed a note last week. Can I still recover it?", "expected_sources": ["security.md"], "expected_answer": "Yes, trash keeps it for 30 days"},
+  {"question": "How much storage comes with each plan?", "expected_sources": ["billing.md"], "expected_answer": "500 MB free, 50 GB Pro"}
+]

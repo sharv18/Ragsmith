@@ -54,7 +54,13 @@ export function Connect({ projectId }: { projectId: string }) {
         {`import ragsmith
 
 client = ragsmith.Client(api_key)
-client.log_run(question, answer, [{"content": text, "source": name, "score": score}])`}
+client.log_run(question, answer, [{"content": text, "source": name, "score": score}])
+
+# Or benchmark a question set from the Evaluate tab
+def rag(question):
+    return {"answer": ..., "chunks": [...]}
+
+client.evaluate("benchmark", rag)`}
       </pre>
       <form onSubmit={create} className="flex items-end gap-2">
         <label className="flex-1">

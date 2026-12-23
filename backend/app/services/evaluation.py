@@ -1,0 +1,160 @@
+import csv
+import io
+import json
+import time
+import uuid
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.db.models import Dataset, EvalRun, IndexChunk, RagIndex, TestCase
+from app.evaluation import metrics
+from app.rag import embeddings, retrieval
+from app.schemas.evaluation import MAX_CASES, CaseIn, IndexEvalIn, SubmittedEval
+from app.services import runs
+from app.services.builder import _owned
+
+MAX_DATASETS = 20
+
+
+def list_datasets(db: Session, project_id: uuid.UUID) -> list[Dataset]:
+    runs.get_project(db, project_id)
+    query = select(Dataset).options(selectinload(Dataset.cases)).where(Dataset.project_id == project_id)
+    return list(db.scalars(query.order_by(Dataset.name)))
+
+
+def parse_cases(filename: str, data: bytes) -> list[CaseIn]:
+    """JSON: a list of objects. CSV: question, expected_answer, expected_sources (separated by ;)."""
+    try:
+        text = data.decode("utf-8-sig")
+        if filename.lower().endswith(".json"):
+            rows = json.loads(text)
+        elif filename.lower().endswith(".csv"):
+            rows = [
+                {
+                    "question": row.get("question") or "",
+                    "expected_answer": row.get("expected_answer") or None,
+                    "expected_sources": [s.strip() for s in (row.get("expected_sources") or "").split(";") if s.strip()],
+                }
+                for row in csv.DictReader(io.StringIO(text))
+            ]
+        else:
+            raise AppError("bad_dataset", "Use a .json or .csv file", 400)
+        if not isinstance(rows, list) or not rows:
+            raise AppError("bad_dataset", "The file has no questions", 400)
+        if len(rows) > MAX_CASES:
+            raise AppError("bad_dataset", f"A dataset holds at most {MAX_CASES} questions", 400)
+        cases = []
+        for number, row in enumerate(rows, start=1):
+            try:
+                cases.append(CaseIn.model_validate(row))
+            except ValidationError as error:
+                first = error.errors()[0]
+                field = ".".join(map(str, first["loc"]))
+                raise AppError("bad_dataset", f"Question {number}: {field} {first['msg']}", 400)
+        return cases
+    except (UnicodeDecodeError, ValueError, csv.Error):
+        raise AppError("bad_dataset", "The file could not be read as UTF-8 JSON or CSV", 400)
+
+
+def import_dataset(db: Session, project_id: uuid.UUID, filename: str, data: bytes) -> Dataset:
+    existing = list_datasets(db, project_id)
+    name = filename.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0][:80] or "questions"
+    if len(existing) >= MAX_DATASETS:
+        raise AppError("limit_reached", f"A project can hold {MAX_DATASETS} question sets", 409)
+    if any(d.name == name for d in existing):
+        raise AppError("dataset_exists", f"A question set named {name} already exists", 409)
+    dataset = Dataset(project_id=project_id, name=name)
+    dataset.cases = [TestCase(position=i, **c.model_dump()) for i, c in enumerate(parse_cases(filename, data))]
+    db.add(dataset)
+    db.commit()
+    return dataset
+
+
+def delete_dataset(db: Session, project_id: uuid.UUID, dataset_id: uuid.UUID) -> Dataset:
+    dataset = _owned(db, Dataset, project_id, dataset_id, "Question set")
+    cases = list(dataset.cases)  # load before delete so the response can include them
+    db.delete(dataset)
+    db.commit()
+    dataset.cases = cases
+    return dataset
+
+
+def _result(case: TestCase, chunks: list[dict], answer=None, latency_ms=None, error=None) -> dict:
+    result = {
+        "case_id": str(case.id),
+        "question": case.question,
+        "expected_sources": case.expected_sources,
+        "expected_answer": case.expected_answer,
+        "answer": answer,
+        "chunks": chunks,
+        "latency_ms": latency_ms,
+        **metrics.score(case.expected_sources, [c["source"] for c in chunks]),
+    }
+    if error:
+        result |= {"hit": None, "recall": None, "precision": None, "reasons": [f"Your app raised: {error}"]}
+    else:
+        result["reasons"] = metrics.judge(result)
+    return result
+
+
+def _save(db: Session, project_id: uuid.UUID, dataset: Dataset, label: str, results: list[dict]) -> EvalRun:
+    run = EvalRun(
+        project_id=project_id,
+        dataset_name=dataset.name,
+        label=label,
+        results=results,
+        summary=metrics.summarize(results),
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def evaluate_index(db: Session, project_id: uuid.UUID, data: IndexEvalIn) -> EvalRun:
+    """Retrieval only: no LLM calls, so it is fast and free."""
+    dataset = _owned(db, Dataset, project_id, data.dataset_id, "Question set")
+    index = _owned(db, RagIndex, project_id, data.index_id, "Index")
+    if index.status != "ready":
+        raise AppError("index_not_ready", "This index is not ready", 409)
+    if index.embedding_model != get_settings().embedding_model:
+        raise AppError("model_changed", "The embedding model changed. Build a new index", 409)
+    rows = list(db.scalars(select(IndexChunk).where(IndexChunk.index_id == index.id).order_by(IndexChunk.ordinal)))
+    vectors = [r.embedding for r in rows]
+    results = []
+    for case in dataset.cases:
+        started = time.perf_counter()
+        hits = retrieval.search(embeddings.embed_query(case.question), vectors, data.top_k, data.method)
+        latency = round((time.perf_counter() - started) * 1000, 1)
+        chunks = [{"source": rows[i].source, "content": rows[i].content, "score": s} for i, s in hits]
+        results.append(_result(case, chunks, latency_ms=latency))
+    method = "varied" if data.method == "mmr" else "similar"
+    return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results)
+
+
+def evaluate_submitted(db: Session, project_id: uuid.UUID, data: SubmittedEval) -> EvalRun:
+    """Score results produced by a connected app through the SDK."""
+    dataset = _owned(db, Dataset, project_id, data.dataset_id, "Question set")
+    submitted = {r.case_id: r for r in data.results}
+    if set(submitted) != {c.id for c in dataset.cases} or len(submitted) != len(data.results):
+        raise AppError("incomplete_run", "Send exactly one result for every question in the set", 400)
+    results = []
+    for case in dataset.cases:
+        r = submitted[case.id]
+        chunks = [{"source": c.source, "content": c.content, "score": c.score} for c in r.chunks]
+        results.append(_result(case, chunks, r.answer, r.latency_ms, r.error))
+    return _save(db, project_id, dataset, data.label, results)
+
+
+def list_evals(db: Session, project_id: uuid.UUID) -> list[EvalRun]:
+    runs.get_project(db, project_id)
+    query = select(EvalRun).where(EvalRun.project_id == project_id).order_by(EvalRun.created_at.desc())
+    return list(db.scalars(query.limit(50)))
+
+
+def get_eval(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
+    return _owned(db, EvalRun, project_id, eval_id, "Evaluation")

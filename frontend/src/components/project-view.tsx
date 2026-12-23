@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Connect } from "@/components/connect";
+import { Evaluate } from "@/components/evaluate";
 import { Runs } from "@/components/runs";
 import { LoadError, Loading } from "@/components/states";
 import { Workbench } from "@/components/workbench";
 import type { Project } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const TABS = ["Workbench", "History", "Connect your app"] as const;
+const TABS = ["Workbench", "Evaluate", "History", "Connect your app"] as const;
 
 export function ProjectView({ projectId }: { projectId: string }) {
   const { data: project, error, reload } = useApi<Project>(`/projects/${projectId}`);
@@ -35,6 +36,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
         </nav>
       </div>
       {tab === "Workbench" && <Workbench projectId={projectId} />}
+      {tab === "Evaluate" && <Evaluate projectId={projectId} />}
       {tab === "History" && <Runs projectId={projectId} />}
       {tab === "Connect your app" && <Connect projectId={projectId} />}
     </div>
