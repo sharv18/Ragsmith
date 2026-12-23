@@ -5,7 +5,7 @@ import { LoadError, Loading } from "@/components/states";
 import { api, type ApiKey } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-export function ApiKeys({ projectId }: { projectId: string }) {
+export function Connect({ projectId }: { projectId: string }) {
   const path = `/projects/${projectId}/keys`;
   const { data: keys, error, reload } = useApi<ApiKey[]>(path);
   const [created, setCreated] = useState("");
@@ -46,10 +46,19 @@ export function ApiKeys({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-4 overflow-auto px-5 py-4">
+    <div className="max-w-3xl space-y-4 overflow-auto p-6">
+      <p className="text-muted">
+        Already have a RAG app? Create a key, then send each answer to Ragsmith with the Python SDK.
+      </p>
+      <pre className="overflow-x-auto rounded-md bg-panel p-4 font-mono text-xs">
+        {`import ragsmith
+
+client = ragsmith.Client(api_key)
+client.log_run(question, answer, [{"content": text, "source": name, "score": score}])`}
+      </pre>
       <form onSubmit={create} className="flex items-end gap-2">
         <label className="flex-1">
-          <span className="label">Key name</span>
+          <span className="mb-1 block text-muted">Key name</span>
           <input name="name" required maxLength={80} placeholder="local development" className="field" />
         </label>
         <button disabled={busy} className="btn">
@@ -60,7 +69,7 @@ export function ApiKeys({ projectId }: { projectId: string }) {
         {problem}
       </p>
       {created && (
-        <div className="rounded border border-accent p-3">
+        <div className="rounded border border-accent bg-tint p-3">
           <p>Copy this key now. It will not be shown again.</p>
           <code className="mt-2 block font-mono text-xs break-all select-all">{created}</code>
           <div className="mt-2 flex gap-4">

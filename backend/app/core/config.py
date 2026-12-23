@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "ragsmith"
 
+    embedding_model: str = "BAAI/bge-small-en-v1.5"  # max 512 tokens per chunk
+
     llm_provider: Literal["groq", "nvidia"] = "groq"
     llm_model: str = ""
     llm_timeout_seconds: float = 30

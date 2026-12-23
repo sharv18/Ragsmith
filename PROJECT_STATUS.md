@@ -1,7 +1,7 @@
 # RAGSMITH status
 
 ## Current phase
-Phase 2 (RAG integration): complete. Phase 3 not yet planned.
+Phase 3 (RAG Builder): complete. Phase 4 (evaluation) not yet planned.
 
 ## Done
 - FastAPI `/api/v1`: health, list/create projects, one error format, request IDs, secret redaction.
@@ -10,7 +10,8 @@ Phase 2 (RAG integration): complete. Phase 3 not yet planned.
 - Next.js shell, design tokens, Projects page.
 - Project API keys (hashed, revocable), `POST /api/v1/ingest/runs`, stored runs and chunks (migration `0002`).
 - Python SDK `sdk/ragsmith` (stdlib only, never raises), sample app `examples/sample_rag`.
-- Project page: query runs, run detail with chunks, key management.
+- Project page (black on white): Workbench (documents, chunking, indexes, ask), History, Connect your app.
+- RAG Builder: upload PDF/TXT/MD, chunk preview, local embeddings (`bge-small-en-v1.5`, `backend/.models`), immutable indexes, similarity/MMR retrieval, Groq answers saved as query runs (migration `0003`).
 
 ## Decisions
 - Modular monolith; local PostgreSQL; Python 3.12 via `uv`.
@@ -28,12 +29,25 @@ Phase 2 (RAG integration): complete. Phase 3 not yet planned.
 5. Tests: `uv run pytest` in `backend`; `npm run lint` and `npm run build` in `frontend`.
 
 ## Known limitations
-- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0002` applied. Unit tests use SQLite.
+- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0003` applied. Unit tests use SQLite.
 - `.env` values override environment variables.
 - No authentication: local use only.
+- Vectors are stored as arrays and searched in Python (fine up to 5,000 chunks; no pgvector).
+- No OCR; chunk text positions can be off for documents with heavily repeated text.
+- A free host may lack memory for the local embedding model.
 - SDK is synchronous (3 s timeout), is not installable as a package yet, and does not retry.
 - No LangChain/LlamaIndex adapters; no deleting of runs or projects.
 - NVIDIA calls have no timeout or retry settings yet.
 
 ## Next
-Plan Phase 3 (evaluation engine).
+Plan Phase 4 (evaluation engine).
+
+## Roadmap (restructured 2026-12-24)
+1. Foundation (done)
+2. RAG integration (done)
+3. RAG Builder: upload, chunk, embed, retrieve, ask; UI upgrade (done)
+4. Evaluation engine, for built and connected RAGs
+5. Diagnosis (LangGraph)
+6. Optimization: compare chunking/retrieval/embedding settings on the same benchmark
+7. Observability and regression
+8. Reports, export, Docker, deployment

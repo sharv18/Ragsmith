@@ -1,26 +1,43 @@
 import logging
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api.builder import router as builder_router
 from app.api.routes import router
 from app.api.runs import router as runs_router
 from app.core.errors import error_response, register_error_handlers
 from app.core.logging import request_id, setup_logging
+from app.db.session import get_engine
+from app.services.builder import fail_interrupted_builds
 
 setup_logging()
 log = logging.getLogger("app")
 
-app = FastAPI(title="RAGSMITH API")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        fail_interrupted_builds(get_engine())
+    except Exception:
+        log.warning("Could not check for interrupted builds; is the database migrated?")
+    yield
+
+
+app = FastAPI(title="RAGSMITH API", lifespan=lifespan)
 # No authentication yet: accept local hostnames only (blocks DNS rebinding).
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 register_error_handlers(app)
 app.include_router(router)
 app.include_router(runs_router)
+app.include_router(builder_router)
 
 MAX_BODY_BYTES = 1_500_000
+MAX_UPLOAD_BYTES = 4_100_000
 
 
 @app.middleware("http")
@@ -29,8 +46,9 @@ async def limit_body(request: Request, call_next):
         length = request.headers.get("content-length", "")
         if not length.isdigit():
             return error_response(411, "length_required", "Content-Length is required")
-        if int(length) > MAX_BODY_BYTES:
-            return error_response(413, "payload_too_large", f"Request body exceeds {MAX_BODY_BYTES} bytes")
+        limit = MAX_UPLOAD_BYTES if request.url.path.endswith("/documents") else MAX_BODY_BYTES
+        if int(length) > limit:
+            return error_response(413, "payload_too_large", f"Request body exceeds {limit} bytes")
     return await call_next(request)
 
 

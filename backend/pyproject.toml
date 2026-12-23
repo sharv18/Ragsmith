@@ -5,13 +5,17 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.4",
+    "fastembed>=0.10.0",
     "groq>=1.7.0",
     "langchain-core>=1.9.6",
     "langchain-groq>=1.2.1",
     "langchain-nvidia-ai-endpoints>=1.5.0",
+    "langchain-text-splitters>=1.2.0",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
+    "pypdf>=7.4.2",
     "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.37",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]

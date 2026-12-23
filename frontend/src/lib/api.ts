@@ -7,7 +7,10 @@ type ErrorBody = {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers:
+      init?.body instanceof FormData
+        ? { "X-Requested-With": "ragsmith" }
+        : { "Content-Type": "application/json" },
   }).catch(() => null);
   const body = await response?.json().catch(() => null);
   if (response?.ok && body !== null) return body as T;
@@ -51,3 +54,22 @@ export type ApiKey = {
   created_at: string;
   revoked_at: string | null;
 };
+
+export type Doc = { id: string; filename: string; char_count: number; created_at: string };
+export type Span = { content: string; start: number; end: number; tokens: number };
+export type Preview = { text_length: number; chunks: Span[] };
+export type Index = {
+  id: string;
+  name: string;
+  chunk_size: number;
+  chunk_overlap: number;
+  status: "building" | "ready" | "failed";
+  error: string | null;
+  chunk_count: number;
+  embedded_count: number;
+  token_count: number;
+  build_ms: number | null;
+};
+
+export const post = <T,>(path: string, body: unknown) =>
+  api<T>(path, { method: "POST", body: JSON.stringify(body) });
