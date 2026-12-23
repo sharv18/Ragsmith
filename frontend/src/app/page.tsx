@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Project } from "@/lib/api";
 
@@ -79,7 +80,11 @@ export default function ProjectsPage() {
               <tbody>
                 {projects.map((project) => (
                   <tr key={project.id} className="border-b border-line hover:bg-panel">
-                    <td className="px-5 py-2 font-medium">{project.name}</td>
+                    <td className="px-5 py-2 font-medium">
+                      <Link href={`/projects/${project.id}`} className="underline-offset-2 hover:underline">
+                        {project.name}
+                      </Link>
+                    </td>
                     <td className="px-5 py-2 text-muted">{project.description || "—"}</td>
                     <td className="px-5 py-2 font-mono text-xs whitespace-nowrap">
                       {new Date(project.created_at).toLocaleDateString()}
