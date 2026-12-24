@@ -102,6 +102,7 @@ class RagIndex(Base):
     name: Mapped[str] = mapped_column(String(80))
     chunk_size: Mapped[int] = mapped_column(Integer)
     chunk_overlap: Mapped[int] = mapped_column(Integer)
+    headings: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     embedding_model: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(10), default="building")
     error: Mapped[str | None] = mapped_column(Text)

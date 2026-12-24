@@ -16,7 +16,7 @@ from app.schemas.evaluation import (
     SubmittedEval,
     SubmittedOut,
 )
-from app.services import diagnosis, evaluation, optimization
+from app.services import diagnosis, evaluation, optimization, report
 
 router = APIRouter(prefix="/api/v1")
 
@@ -71,6 +71,11 @@ def score_answers(
     run = evaluation.start_judging(db, project_id, eval_id, checks_only)
     tasks.add_task(evaluation.judge_run, db.get_bind(), run.id, checks_only)
     return run
+
+
+@router.get("/projects/{project_id}/evaluations/{eval_id}/report")
+def get_report(project_id: uuid.UUID, eval_id: uuid.UUID, db: Session = Depends(get_db)):
+    return report.report(db, project_id, eval_id)
 
 
 @router.get("/projects/{project_id}/evaluations/{eval_id}/diagnoses")

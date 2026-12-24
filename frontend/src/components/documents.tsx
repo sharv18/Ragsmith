@@ -13,6 +13,7 @@ export function Documents({ projectId }: { projectId: string }) {
   const indexes = useApi<Index[]>(`${base}/indexes`);
   const [size, setSize] = useState(200);
   const [overlap, setOverlap] = useState(30);
+  const [headings, setHeadings] = useState(false);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [over, setOver] = useState(false);
@@ -211,14 +212,22 @@ export function Documents({ projectId }: { projectId: string }) {
               setOverlap(Math.min(overlap, Math.floor(v / 20) * 10));
             })}
             {slider("Overlap (tokens)", overlap, 0, Math.floor(size / 20) * 10, setOverlap)}
+            <label className="flex cursor-pointer gap-2">
+              <input type="checkbox" checked={headings} onChange={(e) => setHeadings(e.target.checked)} className="mt-1 size-4 accent-ink" />
+              <span>
+                Add headings to chunks
+                <span className="block text-xs text-muted">Each passage keeps its file name and section.</span>
+              </span>
+            </label>
             <button
               disabled={!!busy || building}
               onClick={() =>
                 run("Starting…", async () => {
                   await post<Index>(`${base}/indexes`, {
-                    name: `${size} tokens, ${overlap} overlap`,
+                    name: `${size} tokens, ${overlap} overlap${headings ? ", headings" : ""}`,
                     chunk_size: size,
                     chunk_overlap: overlap,
+                    headings,
                   });
                 })
               }

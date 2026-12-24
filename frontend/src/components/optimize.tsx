@@ -6,12 +6,12 @@ import { useApi } from "@/lib/use-api";
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
 
 const describe = ({ config: c }: Experiment) =>
-  `${c.chunk_size} tokens, ${c.chunk_overlap} overlap, top ${c.top_k} ${c.method === "mmr" ? "varied" : c.method === "hybrid" ? "hybrid" : "similar"}`;
+  `${c.chunk_size} tokens, ${c.chunk_overlap} overlap, top ${c.top_k} ${c.method === "mmr" ? "varied" : c.method === "hybrid" ? "hybrid" : "similar"}${c.headings ? ", with headings" : ""}`;
 
 export function Optimize({ base, evalId }: { base: string; evalId: string }) {
   const path = `${base}/evaluations/${evalId}/optimization`;
   const state = useApi<Optimization | null>(path);
-  const [budget, setBudget] = useState(8);
+  const [budget, setBudget] = useState(12);
   const [problem, setProblem] = useState("");
   const [built, setBuilt] = useState("");
   const running = state.data?.status === "running";
@@ -30,7 +30,11 @@ export function Optimize({ base, evalId }: { base: string; evalId: string }) {
   const best = result?.status === "done" ? result.experiments[result.best] : undefined;
   const first = result?.experiments[0];
   const rechunked =
-    best && first && (best.config.chunk_size !== first.config.chunk_size || best.config.chunk_overlap !== first.config.chunk_overlap);
+    best &&
+    first &&
+    (best.config.chunk_size !== first.config.chunk_size ||
+      best.config.chunk_overlap !== first.config.chunk_overlap ||
+      !!best.config.headings !== !!first.config.headings);
 
   async function act(action: () => Promise<unknown>) {
     setProblem("");
@@ -120,9 +124,9 @@ export function Optimize({ base, evalId }: { base: string; evalId: string }) {
               disabled={!!built}
               onClick={() =>
                 act(async () => {
-                  const { chunk_size, chunk_overlap } = best.config;
-                  const name = `${chunk_size} tokens, ${chunk_overlap} overlap`;
-                  await post(`${base}/indexes`, { name, chunk_size, chunk_overlap });
+                  const { chunk_size, chunk_overlap, headings = false } = best.config;
+                  const name = `${chunk_size} tokens, ${chunk_overlap} overlap${headings ? ", headings" : ""}`;
+                  await post(`${base}/indexes`, { name, chunk_size, chunk_overlap, headings });
                   setBuilt(name);
                 })
               }

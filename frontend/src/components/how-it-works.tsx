@@ -9,7 +9,7 @@ const STEPS = [
   },
   {
     name: "Test",
-    text: "Import questions with the files that should answer them, then run a benchmark. It checks which sources were retrieved and uses no model calls. Scoring the answers is a separate step that does. Set a good run as the baseline, and later runs show whether they are worse.",
+    text: "Import questions with the files that should answer them, then run a benchmark. It checks which sources were retrieved and uses no model calls. Scoring the answers is a separate step that does. The analysis report shows where it goes wrong, why each question fails and which changes would fix it. Set a good run as the baseline, and later runs show whether they are worse.",
   },
   {
     name: "Investigate",
@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     name: "Improve",
-    text: "Changes one retrieval setting at a time and repeats the same questions, without model calls. Your indexes stay as they are. The best settings are picked on those questions only, so check them on new ones.",
+    text: "Changes one setting at a time, including headings on chunks, and repeats the same questions, without model calls. Your indexes stay as they are. The best settings are picked on those questions only, so check them on new ones.",
   },
 ];
 

@@ -78,6 +78,7 @@ class EvalSummary(BaseModel):
     status: str
     judged: int
     is_baseline: bool
+    source: str
     error: str | None
     created_at: datetime
 

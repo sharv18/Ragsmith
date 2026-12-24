@@ -68,6 +68,7 @@ export type Index = {
   name: string;
   chunk_size: number;
   chunk_overlap: number;
+  headings: boolean;
   status: "building" | "ready" | "failed";
   error: string | null;
   chunk_count: number;
@@ -92,6 +93,7 @@ export type EvalSummary = {
   status: "running" | "done" | "failed";
   judged: number;
   is_baseline: boolean;
+  source: "index" | "sdk";
   error: string | null;
   summary: {
     questions: number;
@@ -137,7 +139,7 @@ export type Diagnosis = {
   model: string;
 };
 
-export type Settings = { chunk_size: number; chunk_overlap: number; top_k: number; method: string };
+export type Settings = { chunk_size: number; chunk_overlap: number; top_k: number; method: string; headings?: boolean };
 export type Experiment = {
   change: string;
   config: Settings;
@@ -151,6 +153,17 @@ export type Optimization = {
   best: number;
   status: "running" | "done" | "failed";
   stop_reason: string | null;
+};
+
+export type Analysis = {
+  config: { dataset_id: string; index_id: string; top_k: number; method: string };
+  total: number;
+  stages: { name: string; findings: { level: "problem" | "warning" | "ok"; text: string }[] }[];
+  behaviour: { label: string; value: string; note: string }[];
+  why: { question: string; lines: string[] }[];
+  fixes: { method: string; top_k: number; title: string; fixed: string[]; broke: string[]; passed: number; tokens: number; note: string | null }[];
+  sweep: { method: string; label: string; passed: number[]; tokens: number[] }[];
+  documents: { name: string; chunks: number; tokens: number; expected: number; missed: number; noise: number }[];
 };
 
 export type Regression = {

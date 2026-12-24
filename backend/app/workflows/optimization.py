@@ -9,14 +9,14 @@ from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-KNOBS = ("chunk_size", "chunk_overlap", "top_k", "method")
+KNOBS = ("chunk_size", "chunk_overlap", "top_k", "method", "headings")
 # Which knob to try first for each diagnosed cause.
 HINTS = {
     "top_k_too_small": "top_k",
     "missing_relevant_chunk": "top_k",
     "irrelevant_retrieval": "method",
     "poor_chunk_boundaries": "chunk_size",
-    "embedding_mismatch": "chunk_size",
+    "embedding_mismatch": "headings",
 }
 
 
@@ -39,8 +39,14 @@ def neighbours(config: dict) -> list[tuple[str, str, dict]]:
     for value in (0, size // 4):
         if value != overlap:
             changes.append(("chunk_overlap", {"chunk_overlap": value}))
+    changes.append(("headings", {"headings": not config.get("headings", False)}))
     labels = {"chunk_size": "chunk size", "chunk_overlap": "overlap", "top_k": "chunks retrieved", "method": "method"}
-    return [(knob, f"{labels[knob]} {config[knob]} to {change[knob]}", config | change) for knob, change in changes]
+    def describe(knob: str, change: dict) -> str:
+        if knob == "headings":
+            return "add headings to chunks" if change["headings"] else "remove headings from chunks"
+        return f"{labels[knob]} {config[knob]} to {change[knob]}"
+
+    return [(knob, describe(knob, change), config | change) for knob, change in changes]
 
 
 def rank(summary: dict) -> tuple:

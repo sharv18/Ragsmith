@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
+import { Analysis } from "@/components/analysis";
 import { Investigation } from "@/components/investigation";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
@@ -254,6 +255,16 @@ export function Evaluate({
             current={current}
             all={evals.data}
             changed={evals.reload}
+            busy={!!busy}
+            apply={(config) =>
+              act("Running…", async () => {
+                const run = await post<Eval>(`${base}/evaluations`, config);
+                setTopK(config.top_k);
+                setMethod(config.method);
+                setSelected(run.id);
+                evals.reload();
+              })
+            }
             score={(checksOnly: boolean) =>
               act("Starting…", async () => {
                 await api(`${base}/evaluations/${current.id}/score${checksOnly ? "?checks_only=true" : ""}`, { method: "POST" });
@@ -284,6 +295,8 @@ function Report({
   current,
   all,
   changed,
+  busy,
+  apply,
   score,
   scoring,
 }: {
@@ -291,12 +304,15 @@ function Report({
   current: EvalSummary;
   all: EvalSummary[];
   changed: () => void;
+  busy: boolean;
+  apply: ComponentProps<typeof Analysis>["apply"];
   score: (checksOnly: boolean) => void;
   scoring: boolean;
 }) {
   const [otherId, setOtherId] = useState<string>();
   const [baselineProblem, setBaselineProblem] = useState("");
   const [open, setOpen] = useState("");
+  const [tab, setTab] = useState("Questions");
   const baseline = all.find((e) => e.is_baseline && e.dataset_name === current.dataset_name);
   const regression = useApi<Regression | null>(`${base}/evaluations/${current.id}/regression`);
   const { reload: recheck } = regression;
@@ -359,6 +375,24 @@ function Report({
       </div>
       {baselineProblem && <p className="text-bad">{baselineProblem}</p>}
 
+      {current.source !== "sdk" && (
+        <div role="group" aria-label="View" className="flex w-fit rounded-lg bg-panel p-1">
+          {["Questions", "Analysis report"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
+              className="rounded-md px-4 py-1.5 font-medium text-muted transition-colors aria-pressed:bg-ink aria-pressed:text-white"
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "Analysis report" && <Analysis base={base} run={current} busy={busy} apply={apply} />}
+
+      <div hidden={tab !== "Questions"} className="space-y-8">
       <dl className="flex flex-wrap gap-x-12 gap-y-4">
         {(
           [
@@ -523,6 +557,7 @@ function Report({
             ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

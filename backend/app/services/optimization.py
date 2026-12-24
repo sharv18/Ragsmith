@@ -42,6 +42,7 @@ def start(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID, budget: int) -
         start={
             "chunk_size": index.chunk_size,
             "chunk_overlap": index.chunk_overlap,
+            "headings": index.headings,
             "top_k": config["top_k"],
             "method": config["method"],
         },
@@ -57,18 +58,22 @@ def _evaluator(documents: list, cases: list[dict]):
     indexes: dict[tuple, tuple] = {}
     queries: dict[str, list[float]] = {}
 
-    def index_for(size: int, overlap: int):
-        if (size, overlap) not in indexes:
-            chunks = [
-                (d.filename, c) for d in documents for c in chunking.split(d.content, size, overlap)
-            ]
+    def index_for(size: int, overlap: int, headings: bool):
+        key = (size, overlap, headings)
+        if key not in indexes:
+            chunks = []
+            for d in documents:
+                split = chunking.split(d.content, size, overlap)
+                if headings:
+                    split = chunking.add_headings(d.content, d.filename, split)
+                chunks += [(d.filename, c) for c in split]
             if len(chunks) > MAX_CHUNKS:
                 raise ValueError(f"More than {MAX_CHUNKS} chunks")
-            indexes[size, overlap] = (chunks, embeddings.embed_documents([c.content for _, c in chunks]))
-        return indexes[size, overlap]
+            indexes[key] = (chunks, embeddings.embed_documents([c.content for _, c in chunks]))
+        return indexes[key]
 
     def evaluate(config: dict) -> dict:
-        chunks, vectors = index_for(config["chunk_size"], config["chunk_overlap"])
+        chunks, vectors = index_for(config["chunk_size"], config["chunk_overlap"], config.get("headings", False))
         results, context = [], []
         for case in cases:
             question = case["question"]

@@ -9,6 +9,7 @@ const TRIED = [
   ["Retrieval method", "Most similar, similar but varied, or meaning and keywords"],
   ["Chunk size", "Half or double"],
   ["Overlap", "None, or a quarter of the chunk size"],
+  ["Headings", "The file name and section heading added to every chunk"],
 ];
 
 function Trying() {

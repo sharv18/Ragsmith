@@ -26,6 +26,7 @@ class PreviewIn(ChunkParams):
 
 class IndexIn(ChunkParams):
     name: str = Field(min_length=1, max_length=80)
+    headings: bool = False
 
 
 class AskIn(Strict):
@@ -62,6 +63,7 @@ class IndexOut(Out):
     name: str
     chunk_size: int
     chunk_overlap: int
+    headings: bool
     embedding_model: str
     status: str
     error: str | None

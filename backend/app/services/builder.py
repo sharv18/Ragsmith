@@ -104,11 +104,12 @@ def build_index(engine: Engine, index_id: uuid.UUID) -> None:
         if index is None:
             return
         try:
-            pieces = [
-                (document.filename, chunk)
-                for document in list_documents(db, index.project_id)
-                for chunk in chunking.split(document.content, index.chunk_size, index.chunk_overlap)
-            ]
+            pieces = []
+            for document in list_documents(db, index.project_id):
+                split = chunking.split(document.content, index.chunk_size, index.chunk_overlap)
+                if index.headings:
+                    split = chunking.add_headings(document.content, document.filename, split)
+                pieces += [(document.filename, chunk) for chunk in split]
             if len(pieces) > MAX_CHUNKS:
                 raise AppError("too_many_chunks", f"More than {MAX_CHUNKS} chunks. Use a larger chunk size")
             index.chunk_count = len(pieces)
