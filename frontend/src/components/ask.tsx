@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Art } from "@/components/art";
+import { Empty } from "@/components/empty";
 import { RunView } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { post, type Index, type Run, type RunPage } from "@/lib/api";
@@ -8,7 +10,7 @@ import { useApi } from "@/lib/use-api";
 
 const PAGE = 50;
 
-export function Ask({ projectId }: { projectId: string }) {
+export function Ask({ projectId, go }: { projectId: string; go: () => void }) {
   const base = `/projects/${projectId}`;
   const indexes = useApi<Index[]>(`${base}/indexes`);
   const [offset, setOffset] = useState(0);
@@ -23,11 +25,19 @@ export function Ask({ projectId }: { projectId: string }) {
   const index = ready.find((i) => i.id === chosen) ?? ready[0];
   const data = history.data;
 
+  if (!index && data?.total === 0)
+    return (
+      <Empty art="ask" title="Ask your documents" text="Every answer comes with the passages it was built from. Build an index first.">
+        <button onClick={go} className="btn">
+          Go to Documents
+        </button>
+      </Empty>
+    );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col-reverse overflow-auto md:flex-row md:overflow-hidden">
-      <aside className="border-t border-line bg-panel md:w-72 md:shrink-0 md:overflow-auto md:border-t-0 md:border-r">
+      <aside className={`border-t border-line bg-panel md:w-72 md:shrink-0 md:overflow-auto md:border-t-0 md:border-r ${data?.total === 0 ? "hidden" : ""}`}>
         <h2 className="px-5 pt-5 pb-2 font-semibold">Past questions</h2>
-        {data?.total === 0 && <p className="px-5 text-muted">No questions yet.</p>}
         <ul>
           {data?.items.map((run) => (
             <li key={run.id}>
@@ -59,6 +69,13 @@ export function Ask({ projectId }: { projectId: string }) {
       </aside>
       <div className="min-w-0 flex-1 p-6 md:overflow-auto md:p-10">
         <div className="mx-auto max-w-3xl space-y-8">
+          {index && !selected && (
+            <div className="enter pt-6 text-center md:pt-16">
+              <Art name="ask" className="mx-auto h-24" />
+              <h2 className="mt-6 text-2xl font-semibold tracking-tight">Ask your documents</h2>
+              <p className="mt-2 text-base text-muted">Every answer comes with the passages it was built from.</p>
+            </div>
+          )}
           {!index ? (
             <p className="text-muted">Build an index first.</p>
           ) : (

@@ -14,7 +14,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     },
   }).catch(() => null);
   const body = await response?.json().catch(() => undefined);
-  if (response?.ok && body !== undefined) return body as T;
+  if (response?.ok && body !== undefined) {
+    // Lets the progress bar catch up after something was added or removed.
+    if (init?.method && typeof window !== "undefined") window.dispatchEvent(new Event("ragsmith:changed"));
+    return body as T;
+  }
 
   const error = (body as ErrorBody | null)?.error;
   if (!error) throw new Error("Cannot reach the RAGSMITH API. Is the backend running?");

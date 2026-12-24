@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChunkPreview } from "@/components/chunk-preview";
+import { Empty } from "@/components/empty";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Doc, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -80,6 +81,39 @@ export function Documents({ projectId }: { projectId: string }) {
     </label>
   );
 
+  if (docs.data.length === 0 && indexes.data.length === 0)
+    return (
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          upload(Array.from(e.dataTransfer.files));
+        }}
+      >
+        <Empty art="documents" title="Add your documents" text="Drop files here. They are read, cut into chunks and made searchable.">
+          <label className="btn cursor-pointer px-8 py-3 text-base">
+            {busy || "Choose files"}
+            <input
+              type="file"
+              multiple
+              accept=".pdf,.txt,.md"
+              disabled={!!busy}
+              onChange={(e) => {
+                upload(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+              className="sr-only"
+            />
+          </label>
+          <p className="text-xs text-muted">PDF, TXT or Markdown, up to 4 MB each</p>
+          <p aria-live="polite" className="text-bad">
+            {problem}
+          </p>
+        </Empty>
+      </div>
+    );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-hidden">
       <aside className="space-y-8 border-b border-line bg-panel p-6 md:w-80 md:shrink-0 md:overflow-auto md:border-r md:border-b-0">
@@ -116,7 +150,7 @@ export function Documents({ projectId }: { projectId: string }) {
               className="sr-only"
             />
           </label>
-          <p className="mt-1 text-xs text-muted">PDF, TXT or Markdown</p>
+          <p className="mt-1 text-xs text-muted">PDF, TXT or Markdown. Drop them on the button too.</p>
         </section>
 
         {docs.data.length > 0 && (

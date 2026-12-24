@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Art } from "@/components/art";
+import { Empty } from "@/components/empty";
 import { Investigation } from "@/components/investigation";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
@@ -60,6 +62,35 @@ export function Evaluate({
     }
   }
 
+  const importFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    act("Importing…", async () => {
+      const body = new FormData();
+      body.append("file", file);
+      const added = await api<Dataset>(`${base}/datasets`, { method: "POST", body });
+      setDatasetId(added.id);
+      datasets.reload();
+    });
+  };
+
+  if (!dataset && evals.data.length === 0)
+    return (
+      <Empty art="test" title="Test your RAG" text="Import questions with the file that should answer each one. You will see which ones fail.">
+        <label className="btn cursor-pointer px-8 py-3 text-base">
+          {busy || "Import questions"}
+          <input type="file" accept=".json,.csv" disabled={!!busy} onChange={importFile} className="sr-only" />
+        </label>
+        <Link href="/how-it-works#questions" className="link text-xs">
+          See the file format
+        </Link>
+        <p aria-live="polite" className="text-bad">
+          {problem}
+        </p>
+      </Empty>
+    );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-hidden">
       <aside className="space-y-8 border-b border-line bg-panel p-6 md:w-80 md:shrink-0 md:overflow-auto md:border-r md:border-b-0">
@@ -95,18 +126,7 @@ export function Evaluate({
               accept=".json,.csv"
               disabled={!!busy}
               className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                act("Importing…", async () => {
-                  const body = new FormData();
-                  body.append("file", file);
-                  const added = await api<Dataset>(`${base}/datasets`, { method: "POST", body });
-                  setDatasetId(added.id);
-                  datasets.reload();
-                });
-              }}
+              onChange={importFile}
             />
           </label>
           <Link href="/how-it-works#questions" className="link block text-center text-xs">
@@ -205,7 +225,13 @@ export function Evaluate({
             scoring={!!scoring}
           />
         ) : (
-          <p className="text-muted">Import questions and run a benchmark to see which ones fail.</p>
+          <div className="enter pt-10 text-center">
+            <Art name="test" className="mx-auto h-24" />
+            <h2 className="mt-6 text-2xl font-semibold tracking-tight">Ready to test</h2>
+            <p className="mt-2 text-base text-muted">
+              {index ? "Press Run benchmark to see which questions fail." : "Build an index on the Documents page first."}
+            </p>
+          </div>
         )}
       </div>
     </div>
