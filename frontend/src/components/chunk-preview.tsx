@@ -58,7 +58,7 @@ export function ChunkPreview({
           {error}
         </p>
       ) : !preview ? (
-        <Loading what="preview (the first one loads the embedding model)" />
+        <Loading what="preview" />
       ) : (
         <ol className="space-y-3">
           {preview.chunks.map((chunk, i) => {

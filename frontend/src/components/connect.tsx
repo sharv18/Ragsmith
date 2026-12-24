@@ -47,25 +47,11 @@ export function Connect({ projectId }: { projectId: string }) {
 
   return (
     <div className="max-w-3xl space-y-4 overflow-auto p-6">
-      <p className="text-muted">
-        Already have a RAG app? Create a key, then send each answer to Ragsmith with the Python SDK.
-      </p>
-      <pre className="overflow-x-auto rounded-md bg-panel p-4 font-mono text-xs">
-        {`import ragsmith
-
-client = ragsmith.Client(api_key)
-client.log_run(question, answer, [{"content": text, "source": name, "score": score}])
-
-# Or benchmark a question set from the Test page
-def rag(question):
-    return {"answer": ..., "chunks": [...]}
-
-client.evaluate("benchmark", rag)`}
-      </pre>
+      <h2 className="text-lg font-semibold">API keys</h2>
       <form onSubmit={create} className="flex items-end gap-2">
         <label className="flex-1">
           <span className="mb-1 block text-muted">Key name</span>
-          <input name="name" required maxLength={80} placeholder="local development" className="field" />
+          <input name="name" required maxLength={80} className="field" />
         </label>
         <button disabled={busy} className="btn">
           {busy ? "Working…" : "Create key"}

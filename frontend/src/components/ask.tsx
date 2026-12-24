@@ -27,7 +27,7 @@ export function Ask({ projectId }: { projectId: string }) {
     <div className="flex min-h-0 flex-1 flex-col-reverse overflow-auto md:flex-row md:overflow-hidden">
       <aside className="border-t border-line bg-panel md:w-72 md:shrink-0 md:overflow-auto md:border-t-0 md:border-r">
         <h2 className="px-5 pt-5 pb-2 font-semibold">Past questions</h2>
-        {data?.total === 0 && <p className="px-5 text-muted">Questions you ask, or your app sends, appear here.</p>}
+        {data?.total === 0 && <p className="px-5 text-muted">No questions yet.</p>}
         <ul>
           {data?.items.map((run) => (
             <li key={run.id}>
@@ -60,7 +60,7 @@ export function Ask({ projectId }: { projectId: string }) {
       <div className="min-w-0 flex-1 p-6 md:overflow-auto md:p-10">
         <div className="mx-auto max-w-3xl space-y-8">
           {!index ? (
-            <p className="text-muted">Build an index on the Documents page, then ask it a question here.</p>
+            <p className="text-muted">Build an index first.</p>
           ) : (
             <>
               {ready.length > 1 && (

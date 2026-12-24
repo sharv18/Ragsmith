@@ -116,7 +116,7 @@ export function Documents({ projectId }: { projectId: string }) {
               className="sr-only"
             />
           </label>
-          <p className="mt-1 text-xs text-muted">PDF, TXT or Markdown. Drop them on the button too.</p>
+          <p className="mt-1 text-xs text-muted">PDF, TXT or Markdown</p>
         </section>
 
         {docs.data.length > 0 && (

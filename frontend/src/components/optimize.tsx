@@ -44,9 +44,6 @@ export function Optimize({ base, evalId }: { base: string; evalId: string }) {
   return (
     <section className="space-y-3 rounded-md border border-line p-4">
       <h2 className="font-semibold">Find better retrieval settings</h2>
-      <p className="text-muted">
-        Changes one setting at a time and tests it on the same questions. Uses no model calls and leaves your indexes as they are.
-      </p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">
           Experiments
@@ -111,9 +108,6 @@ export function Optimize({ base, evalId }: { base: string; evalId: string }) {
             <span className="font-semibold">Best found: </span>
             {describe(best)}
             {result?.best === 0 && " (your current settings)"}. Stopped: {result?.stop_reason}.
-          </p>
-          <p className="text-xs text-muted">
-            Picked on these questions only. Check it on questions it has not seen before relying on it.
           </p>
           {rechunked && (
             <button

@@ -8,7 +8,7 @@ from app.schemas.project import ProjectCreate
 
 
 def list_projects(db: Session) -> list[Project]:
-    return list(db.scalars(select(Project).order_by(Project.created_at.desc())))
+    return list(db.scalars(select(Project).where(~Project.hidden).order_by(Project.created_at.desc())))
 
 
 def create_project(db: Session, data: ProjectCreate) -> Project:

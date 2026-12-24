@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Investigation } from "@/components/investigation";
 import { Sources } from "@/components/run-view";
@@ -108,16 +109,16 @@ export function Evaluate({
               }}
             />
           </label>
-          <p className="text-xs text-muted">
-            JSON or CSV with question, expected_sources (file names; separate with ; in CSV) and optional expected_answer, expects_refusal and forbidden.
-          </p>
+          <Link href="/how-it-works#questions" className="link block text-center text-xs">
+            File format
+          </Link>
         </section>
 
         {dataset && (
           <section className="space-y-3">
             <h2 className="font-semibold">Run</h2>
             {!index ? (
-              <p className="text-muted">Build an index on the Documents page, or test your own app with the SDK.</p>
+              <p className="text-muted">Build an index first.</p>
             ) : (
               <>
                 <select value={index.id} onChange={(e) => setIndexId(e.target.value)} aria-label="Index to test" className="field">
@@ -395,7 +396,7 @@ function Report({
               </button>
               {run.data?.results.some((r) => !r.answer) && (
                 <button onClick={() => score(true)} disabled={scoring} className="link">
-                  Only check refusals and traps (one request per question)
+                  Check refusals and traps only
                 </button>
               )}
             </>
