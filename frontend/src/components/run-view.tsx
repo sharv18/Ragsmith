@@ -9,13 +9,13 @@ export function RunView({ run }: { run: Run }) {
   ].filter(Boolean);
 
   return (
-    <article className="max-w-3xl space-y-6">
+    <article className="space-y-6">
+      <h2 className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-3 text-base text-white">{run.query}</h2>
       <div>
-        <h2 className="text-lg font-semibold">{run.query}</h2>
-        <p className={`mt-3 text-base leading-relaxed whitespace-pre-wrap ${run.answer ? "" : "text-muted"}`}>
+        <p className={`text-lg leading-relaxed whitespace-pre-wrap ${run.answer ? "" : "text-muted"}`}>
           {run.answer ?? "No answer was reported."}
         </p>
-        {facts.length > 0 && <p className="mt-3 text-muted tabular-nums">{facts.join(", ")}</p>}
+        {facts.length > 0 && <p className="mt-3 text-xs text-muted tabular-nums">{facts.join(", ")}</p>}
       </div>
       <Sources chunks={run.chunks} />
     </article>
@@ -25,12 +25,19 @@ export function RunView({ run }: { run: Run }) {
 export function Sources({ chunks }: { chunks: Pick<Run["chunks"][number], "content" | "source" | "score">[] }) {
   return (
     <div>
-      <h3 className="mb-2 font-semibold">{chunks.length ? "Sources used" : "No chunks were reported"}</h3>
+      <h3 className="mb-2 font-bold">{chunks.length ? "Sources used" : "No chunks were reported"}</h3>
       {chunks.map((chunk, i) => (
-        <details key={i} open={i === 0} className="border-t border-line py-2">
-          <summary className="cursor-pointer">
-            {i + 1}. {chunk.source ?? "Unnamed source"}
-            {chunk.score !== null && <span className="ml-2 text-muted tabular-nums">score {chunk.score}</span>}
+        <details key={i} open={i === 0} className="fold enter border-t border-line py-2.5" style={{ animationDelay: `${i * 80}ms` }}>
+          <summary className="flex cursor-pointer items-center gap-3">
+            <span className="grid size-6 shrink-0 place-items-center rounded bg-ink text-xs font-bold text-white tabular-nums">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{chunk.source ?? "Unnamed source"}</span>
+            {/* Only similarity scores between 0 and 1 can be drawn; other apps may use other scales. */}
+            {chunk.score !== null && chunk.score >= 0 && chunk.score <= 1 && (
+              <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-line">
+                <span className="block h-full bg-ink" style={{ width: `${chunk.score * 100}%` }} />
+              </span>
+            )}
+            {chunk.score !== null && <span className="text-xs text-muted tabular-nums">score {chunk.score}</span>}
           </summary>
           <p className="mt-2 rounded-md bg-panel p-3 leading-relaxed wrap-break-word whitespace-pre-wrap">{chunk.content}</p>
         </details>

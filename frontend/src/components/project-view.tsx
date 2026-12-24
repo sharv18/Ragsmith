@@ -63,8 +63,8 @@ export function ProjectView({ projectId }: { projectId: string }) {
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {ABOUT[page] && (
-          <header className="shrink-0 border-b border-line px-6 py-5 md:px-8">
-            <h1 className="text-3xl font-bold tracking-tight">{page}</h1>
+          <header className="shrink-0 border-b border-line px-6 py-3 md:px-8">
+            <h1 className="text-2xl font-bold tracking-tight">{page}</h1>
             <p className="text-muted">{ABOUT[page]}</p>
           </header>
         )}

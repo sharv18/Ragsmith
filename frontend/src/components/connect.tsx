@@ -5,6 +5,20 @@ import { LoadError, Loading } from "@/components/states";
 import { api, type ApiKey } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
+const SNIPPET = `import ragsmith
+
+client = ragsmith.Client(api_key)
+
+# Record one answer
+client.log_run(question, answer,
+    [{"content": text, "source": name, "score": score}])
+
+# Run a whole question set
+def rag(question):
+    return {"answer": ..., "chunks": [...]}
+
+client.evaluate("name of your question set", rag)`;
+
 export function Connect({ projectId }: { projectId: string }) {
   const path = `/projects/${projectId}/keys`;
   const { data: keys, error, reload } = useApi<ApiKey[]>(path);
@@ -50,19 +64,11 @@ export function Connect({ projectId }: { projectId: string }) {
       <div className="order-2 bg-ink p-6 text-white md:p-8 xl:w-1/2 xl:overflow-auto">
         <h2 className="mb-4 font-bold">Python SDK</h2>
         <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-white/85">
-          {`import ragsmith
-
-client = ragsmith.Client(api_key)
-
-# Record one answer
-client.log_run(question, answer,
-    [{"content": text, "source": name, "score": score}])
-
-# Run a whole question set
-def rag(question):
-    return {"answer": ..., "chunks": [...]}
-
-client.evaluate("name of your question set", rag)`}
+          {SNIPPET.split("\n").map((line, i) => (
+            <span key={i} className="enter block min-h-4" style={{ animationDelay: `${i * 60}ms` }}>
+              {line}
+            </span>
+          ))}
         </pre>
       </div>
       <div className="order-1 space-y-4 p-6 md:p-8 xl:w-1/2 xl:overflow-auto">

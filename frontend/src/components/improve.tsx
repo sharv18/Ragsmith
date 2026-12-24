@@ -1,3 +1,4 @@
+import { Machine, useLoop } from "@/components/machine";
 import { Optimize } from "@/components/optimize";
 import { LoadError, Loading } from "@/components/states";
 import type { EvalSummary } from "@/lib/api";
@@ -9,6 +10,11 @@ const TRIED = [
   ["Chunk size", "Half or double"],
   ["Overlap", "None, or a quarter of the chunk size"],
 ];
+
+function Trying() {
+  const frame = useLoop([3, 4]);
+  return <Machine frame={frame} className="h-64 xl:w-96 xl:shrink-0" />;
+}
 
 export function Improve({
   projectId,
@@ -30,7 +36,8 @@ export function Improve({
   if (!current)
     return (
       <div className="min-h-0 flex-1 overflow-auto p-6 md:p-8">
-        <div className="max-w-3xl">
+        <div className="flex flex-col gap-10 xl:flex-row">
+        <div className="max-w-3xl flex-1">
           <h2 className="text-xl font-bold">What gets tried</h2>
           <dl className="mt-4 border-t border-ink">
             {TRIED.map(([setting, change]) => (
@@ -44,6 +51,8 @@ export function Improve({
           <button onClick={go} className="btn mt-3">
             Go to Test
           </button>
+        </div>
+        <Trying />
         </div>
       </div>
     );

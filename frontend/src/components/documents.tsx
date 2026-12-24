@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChunkPreview } from "@/components/chunk-preview";
+import { Machine, useLoop } from "@/components/machine";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Doc, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -15,6 +16,7 @@ export function Documents({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [over, setOver] = useState(false);
+  const frame = useLoop([0, 1]);
 
   const building = indexes.data?.some((i) => i.status === "building");
   const { reload } = indexes;
@@ -95,11 +97,13 @@ export function Documents({ projectId }: { projectId: string }) {
             setOver(false);
             upload(Array.from(e.dataTransfer.files));
           }}
-          className={`flex min-h-80 flex-1 flex-col justify-end p-8 transition-colors md:p-12 ${over ? "bg-ink text-white" : "bg-panel"}`}
+          className={`flex min-h-80 flex-1 flex-col justify-end gap-8 p-8 transition-colors md:p-10 ${over ? "bg-ink text-white" : "bg-panel"}`}
         >
-          <p className="text-5xl font-bold tracking-tighter md:text-7xl">{over ? "Let go to add" : "Drop files here"}</p>
+          <Machine frame={frame} className="max-h-64 min-h-28 flex-1" />
+          <div>
+          <p className="text-4xl font-bold tracking-tighter md:text-6xl">{over ? "Let go to add" : "Drop files here"}</p>
           <p className={`mt-3 text-base ${over ? "text-white/70" : "text-muted"}`}>PDF, TXT or Markdown. Up to 4 MB each, 20 per project.</p>
-          <label className="btn mt-6 cursor-pointer self-start px-6 py-3 text-base focus-within:outline-2 focus-within:outline-offset-2">
+          <label className="btn mt-5 inline-block cursor-pointer px-6 py-3 text-base focus-within:outline-2 focus-within:outline-offset-2">
             {busy || "Choose files"}
             <input
               type="file"
@@ -116,6 +120,7 @@ export function Documents({ projectId }: { projectId: string }) {
           <p aria-live="polite" className="mt-2 text-bad">
             {problem}
           </p>
+          </div>
         </div>
         <div className="p-8 lg:w-80 lg:shrink-0 lg:border-l lg:border-line">
           <h2 className="mb-3 font-bold">What happens next</h2>

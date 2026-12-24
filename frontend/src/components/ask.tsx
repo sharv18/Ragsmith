@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Machine, useLoop } from "@/components/machine";
 import { RunView } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { post, type Index, type Run, type RunPage } from "@/lib/api";
@@ -14,6 +15,7 @@ export function Ask({ projectId, go }: { projectId: string; go: () => void }) {
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState("");
   const [selected, setSelected] = useState("");
+  const [pending, setPending] = useState("");
   const history = useApi<RunPage>(`${base}/runs?limit=${PAGE}&offset=${offset}`);
 
   const error = indexes.error ?? history.error;
@@ -23,90 +25,115 @@ export function Ask({ projectId, go }: { projectId: string; go: () => void }) {
   const index = ready.find((i) => i.id === chosen) ?? ready[0];
   const data = history.data;
 
-  if (!index && data?.total === 0)
-    return (
-      <div className="flex min-h-0 flex-1 flex-col justify-between overflow-auto">
-        <div className="p-6 md:p-12">
-          <p className="max-w-xl text-4xl font-bold tracking-tighter text-balance md:text-5xl">Nothing to answer from yet.</p>
-          <p className="mt-3 text-base text-muted">Add documents and build an index, then ask here.</p>
-          <button onClick={go} className="btn mt-6 px-6 py-3 text-base">
-            Add documents
-          </button>
-        </div>
-        <div className="flex gap-2 border-t border-line p-4 md:px-12 md:py-5">
-          <input disabled aria-label="Question" placeholder="Build an index to ask a question" className="field bg-panel py-3 text-base" />
-          <button disabled className="btn shrink-0 px-6">
-            Ask
-          </button>
-        </div>
-      </div>
-    );
+  const open = (id: string) => (setSelected(id), setPending(""));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col-reverse overflow-auto md:flex-row md:overflow-hidden">
-      <aside className={`border-t border-line bg-panel md:w-72 md:shrink-0 md:overflow-auto md:border-t-0 md:border-r ${data?.total === 0 ? "hidden" : ""}`}>
-        <h2 className="px-5 pt-5 pb-2 font-semibold">Past questions</h2>
-        <ul>
-          {data?.items.map((run) => (
-            <li key={run.id}>
-              <button
-                onClick={() => setSelected(run.id)}
-                aria-current={selected === run.id}
-                className="row"
-              >
-                <span className="line-clamp-2">{run.query}</span>
-                <span className="mt-1 block text-xs text-muted">{new Date(run.created_at).toLocaleString()}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {data && data.total > PAGE && (
-          <p className="flex gap-4 px-5 py-3">
-            {offset > 0 && (
-              <button onClick={() => setOffset(offset - PAGE)} className="link">
-                Newer
+      {data && data.total > 0 && (
+        <aside className="border-t border-line bg-panel md:w-72 md:shrink-0 md:overflow-auto md:border-t-0 md:border-r">
+          <div className="flex items-center justify-between px-5 pt-5 pb-2">
+            <h2 className="font-bold">Past questions</h2>
+            {selected && (
+              <button onClick={() => open("")} className="link">
+                New
               </button>
             )}
-            {offset + PAGE < data.total && (
-              <button onClick={() => setOffset(offset + PAGE)} className="link">
-                Older
-              </button>
-            )}
-          </p>
-        )}
-      </aside>
-      <div className="min-w-0 flex-1 p-6 md:overflow-auto md:p-10">
-        <div className="mx-auto max-w-3xl space-y-8">
-          {index && !selected && <p className="enter pt-4 text-4xl font-bold tracking-tighter md:text-5xl">What do you want to know?</p>}
-          {!index ? (
-            <p className="text-muted">Build an index first.</p>
-          ) : (
-            <>
-              {ready.length > 1 && (
-                <label className="flex items-center gap-2 text-muted">
-                  Index
-                  <select value={index.id} onChange={(e) => setChosen(e.target.value)} className="field w-auto">
-                    {ready.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+          </div>
+          <ul>
+            {data.items.map((run) => (
+              <li key={run.id}>
+                <button onClick={() => open(run.id)} aria-current={selected === run.id} className="row">
+                  <span className="line-clamp-2">{run.query}</span>
+                  <span className="mt-1 block text-xs text-muted">{new Date(run.created_at).toLocaleString()}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {data.total > PAGE && (
+            <p className="flex gap-4 px-5 py-3">
+              {offset > 0 && (
+                <button onClick={() => setOffset(offset - PAGE)} className="link">
+                  Newer
+                </button>
               )}
-              <AskForm
-                key={index.id}
-                path={`${base}/indexes/${index.id}/ask`}
-                asked={(run) => {
-                  setSelected(run.id);
-                  setOffset(0);
-                  history.reload();
-                }}
-              />
-            </>
+              {offset + PAGE < data.total && (
+                <button onClick={() => setOffset(offset + PAGE)} className="link">
+                  Older
+                </button>
+              )}
+            </p>
           )}
-          {selected && <Selected key={selected} path={`${base}/runs/${selected}`} />}
+        </aside>
+      )}
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto p-6 md:px-10">
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+            {pending ? (
+              <Pending question={pending} />
+            ) : selected ? (
+              <Selected key={selected} path={`${base}/runs/${selected}`} />
+            ) : (
+              <Welcome ready={!!index} go={go} />
+            )}
+          </div>
         </div>
+        <div className="shrink-0 px-4 pb-4 md:px-10 md:pb-6">
+          <div className="mx-auto max-w-3xl">
+            <Composer
+              path={index && `${base}/indexes/${index.id}/ask`}
+              indexes={ready}
+              indexId={index?.id ?? ""}
+              choose={setChosen}
+              sending={setPending}
+              asked={(run) => {
+                open(run.id);
+                setOffset(0);
+                history.reload();
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Welcome({ ready, go }: { ready: boolean; go: () => void }) {
+  const frame = useLoop([1, 2]);
+  return (
+    <div className="enter flex min-h-0 flex-1 flex-col justify-center gap-6 py-4">
+      <div>
+        <p className="text-4xl font-bold tracking-tighter text-balance md:text-5xl">{ready ? "What do you want to know?" : "Ask your documents."}</p>
+        <p className="mt-2 text-base text-muted">
+          {ready ? "The answer comes with the passages it was built from." : "Add a file and build an index first. Then ask below."}
+        </p>
+        {!ready && (
+          <button onClick={go} className="btn mt-4 px-6 py-3 text-base">
+            Add documents
+          </button>
+        )}
+      </div>
+      <div className="hidden md:contents">
+        <Machine frame={frame} className="max-h-56 min-h-24 flex-1" />
+      </div>
+    </div>
+  );
+}
+
+function Question({ text }: { text: string }) {
+  return <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-3 text-base text-white">{text}</p>;
+}
+
+function Pending({ question }: { question: string }) {
+  return (
+    <div className="enter space-y-6">
+      <Question text={question} />
+      <div role="status" className="space-y-3">
+        <p className="text-muted">Finding passages, then writing the answer…</p>
+        {["w-11/12", "w-full", "w-2/3"].map((width, i) => (
+          <span key={width} className={`shimmer block h-3 rounded-full bg-line ${width}`} style={{ animationDelay: `${i * 150}ms` }} />
+        ))}
       </div>
     </div>
   );
@@ -116,7 +143,7 @@ function Selected({ path }: { path: string }) {
   const { data, error, reload } = useApi<Run>(path);
   if (error) return <LoadError message={error} retry={reload} />;
   return data ? (
-    <div className="enter">
+    <div className="enter pb-4">
       <RunView run={data} />
     </div>
   ) : (
@@ -124,54 +151,109 @@ function Selected({ path }: { path: string }) {
   );
 }
 
-function AskForm({ path, asked }: { path: string; asked: (run: Run) => void }) {
+const METHODS = [
+  ["similarity", "Most similar"],
+  ["mmr", "Varied"],
+  ["hybrid", "Meaning and keywords"],
+];
+
+/** The question box and its retrieval settings. Without `path` there is nothing to ask yet. */
+function Composer({
+  path,
+  indexes,
+  indexId,
+  choose,
+  sending,
+  asked,
+}: {
+  path?: string;
+  indexes: Index[];
+  indexId: string;
+  choose: (id: string) => void;
+  sending: (question: string) => void;
+  asked: (run: Run) => void;
+}) {
+  const [question, setQuestion] = useState("");
   const [topK, setTopK] = useState(3);
   const [method, setMethod] = useState("similarity");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const question = String(new FormData(event.currentTarget).get("question"));
+    if (!path || busy || !question.trim()) return;
     setBusy(true);
     setProblem("");
+    sending(question);
     try {
       asked(await post<Run>(path, { question, top_k: topK, method }));
+      setQuestion("");
     } catch (error) {
+      sending("");
       setProblem((error as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
+  const step = "size-7 rounded-md border border-line font-bold hover:border-ink disabled:opacity-40";
+
   return (
-    <form onSubmit={submit} className="space-y-3">
-        <div className="flex gap-2">
-          <input name="question" required maxLength={2000} aria-label="Question" placeholder="Ask your documents a question" className="field text-base" />
-          <button disabled={busy} className="btn shrink-0">
+    <form onSubmit={submit}>
+      <p aria-live="polite" className="mb-1 text-bad">
+        {problem}
+      </p>
+      <div className={`rounded-xl border-2 p-2 transition-colors ${path ? "border-ink" : "border-line bg-panel"}`}>
+        <input
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          disabled={!path}
+          required
+          maxLength={2000}
+          aria-label="Question"
+          placeholder={path ? "Ask a question" : "Build an index to ask a question"}
+          className="w-full bg-transparent px-2 py-2 text-lg outline-none placeholder:text-muted"
+        />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+          <div role="group" aria-label="Retrieval method" className="flex flex-wrap rounded-md bg-panel p-0.5">
+            {METHODS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                disabled={!path}
+                aria-pressed={method === value}
+                onClick={() => setMethod(value)}
+                className="rounded px-2.5 py-1 text-xs font-medium text-muted transition-colors aria-pressed:bg-ink aria-pressed:text-white disabled:opacity-50"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <button type="button" aria-label="Fewer passages" disabled={!path || topK <= 1} onClick={() => setTopK(topK - 1)} className={step}>
+              −
+            </button>
+            <span className="tabular-nums">
+              {topK} {topK === 1 ? "passage" : "passages"}
+            </span>
+            <button type="button" aria-label="More passages" disabled={!path || topK >= 10} onClick={() => setTopK(topK + 1)} className={step}>
+              +
+            </button>
+          </div>
+          {indexes.length > 1 && (
+            <select value={indexId} onChange={(e) => choose(e.target.value)} aria-label="Index" className="rounded-md border border-line bg-canvas px-2 py-1 text-xs">
+              {indexes.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button disabled={!path || busy} className="btn ml-auto px-6">
             {busy ? "Answering…" : "Ask"}
           </button>
         </div>
-        <details>
-          <summary className="link cursor-pointer">Retrieval settings</summary>
-          <div className="mt-2 flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">
-              Chunks to retrieve
-              <input type="number" min={1} max={10} value={topK} onChange={(e) => setTopK(Number(e.target.value))} className="field w-20" />
-            </label>
-            <label className="flex items-center gap-2">
-              Method
-              <select value={method} onChange={(e) => setMethod(e.target.value)} className="field w-auto">
-                <option value="similarity">Most similar</option>
-                <option value="mmr">Similar but varied</option>
-                <option value="hybrid">Meaning and keywords</option>
-              </select>
-            </label>
-          </div>
-        </details>
-        <p aria-live="polite" className="text-bad">
-          {problem}
-        </p>
-      </form>
+      </div>
+    </form>
   );
 }

@@ -118,7 +118,7 @@ export function Evaluate({
                 ))}
               </tr>
               {[1, 2, 3, 4, 5, 6].map((row) => (
-                <tr key={row} aria-hidden="true" className="border-t border-line">
+                <tr key={row} aria-hidden="true" className="enter border-t border-line" style={{ animationDelay: `${row * 70}ms` }}>
                   <td className="px-3 py-3 text-xs text-muted tabular-nums">{row}</td>
                   {COLUMNS.map(([name]) => (
                     <td key={name} className="border-l border-line" />
