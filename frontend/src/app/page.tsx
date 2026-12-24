@@ -29,7 +29,7 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
+    <div className="mx-auto flex min-h-full max-w-2xl flex-col px-6 py-10">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Projects</h1>
         {!adding && (
@@ -72,6 +72,10 @@ export default function ProjectsPage() {
           ))}
         </ul>
       )}
+
+      <Link href="/how-it-works" className="link mt-auto self-start pt-10">
+        How it works
+      </Link>
     </div>
   );
 }

@@ -12,7 +12,7 @@ from app.schemas.run import RunIn
 
 def get_project(db: Session, project_id: uuid.UUID) -> Project:
     project = db.get(Project, project_id)
-    if project is None:
+    if project is None or project.hidden:
         raise AppError("not_found", "Project not found", 404)
     return project
 

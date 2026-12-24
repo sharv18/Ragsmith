@@ -6,12 +6,13 @@ import { Ask } from "@/components/ask";
 import { Connect } from "@/components/connect";
 import { Documents } from "@/components/documents";
 import { Evaluate } from "@/components/evaluate";
+import { HowItWorks } from "@/components/how-it-works";
 import { Improve } from "@/components/improve";
 import { LoadError, Loading } from "@/components/states";
 import type { Project } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const PAGES = ["Documents", "Ask", "Test", "Improve", "Connect app"] as const;
+const PAGES = ["Documents", "Ask", "Test", "Improve", "Connect app", "How it works"] as const;
 
 export function ProjectView({ projectId }: { projectId: string }) {
   const { data: project, error, reload } = useApi<Project>(`/projects/${projectId}`);
@@ -52,6 +53,11 @@ export function ProjectView({ projectId }: { projectId: string }) {
         {page === "Test" && <Evaluate {...run} />}
         {page === "Improve" && <Improve {...run} />}
         {page === "Connect app" && <Connect projectId={projectId} />}
+        {page === "How it works" && (
+          <div className="min-h-0 flex-1 overflow-auto">
+            <HowItWorks />
+          </div>
+        )}
       </div>
     </div>
   );

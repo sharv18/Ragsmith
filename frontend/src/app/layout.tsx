@@ -15,12 +15,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex h-full flex-col font-sans">
-        <header className="flex items-center justify-between bg-ink px-5 py-3">
+        <header className="bg-ink px-5 py-3">
           <Link href="/" className="text-base font-semibold tracking-tight text-white">
             Ragsmith
-          </Link>
-          <Link href="/how-it-works" className="text-white/70 hover:text-white">
-            How it works
           </Link>
         </header>
         <main className="min-h-0 flex-1 overflow-auto">{children}</main>

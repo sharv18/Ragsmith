@@ -14,4 +14,5 @@ def test_hidden_projects_are_kept_but_not_listed(client):
     db.get(Project, UUID(hidden)).hidden = True
     db.commit()
     assert [p["id"] for p in client.get("/api/v1/projects").json()] == [kept]
-    assert client.get(f"/api/v1/projects/{hidden}").status_code == 200  # nothing is deleted
+    assert client.get(f"/api/v1/projects/{hidden}").status_code == 404
+    assert db.get(Project, UUID(hidden)) is not None  # nothing is deleted
