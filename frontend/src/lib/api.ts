@@ -7,10 +7,11 @@ type ErrorBody = {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
-    headers:
-      init?.body instanceof FormData
-        ? { "X-Requested-With": "ragsmith" }
-        : { "Content-Type": "application/json" },
+    headers: {
+      // A custom header forces a CORS preflight, so other sites cannot call the local API.
+      "X-Requested-With": "ragsmith",
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    },
   }).catch(() => null);
   const body = await response?.json().catch(() => null);
   if (response?.ok && body !== null) return body as T;
@@ -84,6 +85,9 @@ export type EvalSummary = {
   dataset_name: string;
   label: string;
   created_at: string;
+  status: "running" | "done" | "failed";
+  judged: number;
+  error: string | null;
   summary: {
     questions: number;
     scored: number;
@@ -92,6 +96,9 @@ export type EvalSummary = {
     recall: number | null;
     precision: number | null;
     latency_ms: number | null;
+    faithfulness?: number | null;
+    relevancy?: number | null;
+    correctness?: number | null;
   };
 };
 export type EvalResult = {
@@ -102,5 +109,9 @@ export type EvalResult = {
   chunks: { source: string | null; content: string; score: number | null }[];
   reasons: string[];
   hit: boolean | null;
+  faithfulness?: number | null;
+  relevancy?: number | null;
+  correctness?: number | null;
+  judge_errors?: string[];
 };
 export type Eval = EvalSummary & { results: EvalResult[] };

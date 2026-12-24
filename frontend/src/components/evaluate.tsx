@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Dataset, type Eval, type EvalSummary, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const percent = (value: number | null) => (value === null ? "n/a" : `${Math.round(value * 100)}%`);
+const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
 
 export function Evaluate({ projectId }: { projectId: string }) {
   const base = `/projects/${projectId}`;
@@ -20,6 +20,14 @@ export function Evaluate({ projectId }: { projectId: string }) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
+
+  const scoring = evals.data?.some((e) => e.status === "running");
+  const { reload: reloadEvals } = evals;
+  useEffect(() => {
+    if (!scoring) return;
+    const timer = setInterval(reloadEvals, 2000);
+    return () => clearInterval(timer);
+  }, [scoring, reloadEvals]);
 
   const error = datasets.error ?? indexes.error ?? evals.error;
   if (error)
@@ -148,7 +156,20 @@ export function Evaluate({ projectId }: { projectId: string }) {
 
       <div className="min-w-0 flex-1 p-6 md:overflow-auto">
         {current ? (
-          <Report key={current.id} base={base} current={current} all={evals.data} select={setSelected} />
+          <Report
+            key={current.id}
+            base={base}
+            current={current}
+            all={evals.data}
+            select={setSelected}
+            score={() =>
+              act("Starting…", async () => {
+                await api(`${base}/evaluations/${current.id}/score`, { method: "POST" });
+                evals.reload();
+              })
+            }
+            scoring={!!scoring}
+          />
         ) : (
           <p className="text-muted">Import questions and run a benchmark to see which ones fail.</p>
         )}
@@ -162,14 +183,23 @@ function Report({
   current,
   all,
   select,
+  score,
+  scoring,
 }: {
   base: string;
   current: EvalSummary;
   all: EvalSummary[];
   select: (id: string) => void;
+  score: () => void;
+  scoring: boolean;
 }) {
   const [otherId, setOtherId] = useState("");
   const run = useApi<Eval>(`${base}/evaluations/${current.id}`);
+  const { reload } = run;
+  useEffect(() => {
+    reload();
+  }, [current.judged, current.status, reload]);
+  const missing = run.data?.results.some((r) => r.judge_errors?.length);
   const other = all.find((e) => e.id === otherId);
   const s = current.summary;
   const metrics = [
@@ -178,6 +208,9 @@ function Report({
     ["Source recall", (x: EvalSummary["summary"]) => percent(x.recall), "Share of expected sources retrieved"],
     ["Source precision", (x: EvalSummary["summary"]) => percent(x.precision), "Share of retrieved chunks from expected sources"],
     ["Latency", (x: EvalSummary["summary"]) => (x.latency_ms === null ? "n/a" : `${Math.round(x.latency_ms)} ms`), "Average per question"],
+    ["Faithfulness*", (x: EvalSummary["summary"]) => percent(x.faithfulness), "Answer claims supported by the retrieved text"],
+    ["Answer relevancy*", (x: EvalSummary["summary"]) => percent(x.relevancy), "How directly the answer addresses the question"],
+    ["Correctness*", (x: EvalSummary["summary"]) => percent(x.correctness), "Agreement with the expected answer"],
   ] as const;
   const name = (e: EvalSummary) => `${e.dataset_name}: ${e.label} (${new Date(e.created_at).toLocaleTimeString()})`;
 
@@ -228,12 +261,28 @@ function Report({
         </tbody>
       </table>
       <p className="text-xs text-muted">
-        Calculated from source file names, with no LLM.
+        Rows marked * are a language model&apos;s judgement and can vary. The others are calculated from source file names.
         {s.scored < s.questions && ` ${s.questions - s.scored} questions had no expected source or errored, so are not scored.`}
       </p>
       {other && other.dataset_name !== current.dataset_name && (
         <p className="text-bad">These runs used different question sets, so the numbers are not comparable.</p>
       )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        {current.status === "running" ? (
+          <p role="status" className="flex items-center gap-3">
+            <progress value={current.judged} max={s.questions} className="h-2 w-40 accent-accent" />
+            Scored {current.judged} of {s.questions}. Free rate limits can make this take several minutes.
+          </p>
+        ) : (
+          (current.status === "failed" || current.judged === 0 || missing) && (
+            <button onClick={score} disabled={scoring} className="btn-quiet">
+              {missing && current.status === "done" ? "Retry missing scores" : "Score answers with the model"}
+            </button>
+          )
+        )}
+        {current.error && <p className="text-bad">{current.error}</p>}
+      </div>
 
       {run.error ? (
         <LoadError message={run.error} retry={run.reload} />
@@ -260,6 +309,17 @@ function Report({
                   ))}
                   {r.expected_sources.length > 0 && <p className="text-muted">Expected: {r.expected_sources.join(", ")}</p>}
                   {r.answer && <p className="whitespace-pre-wrap">{r.answer}</p>}
+                  {r.relevancy !== undefined && (
+                    <p className="text-muted">
+                      Faithfulness {percent(r.faithfulness)}, relevancy {percent(r.relevancy)}, correctness{" "}
+                      {percent(r.correctness)}
+                    </p>
+                  )}
+                  {r.judge_errors?.map((e) => (
+                    <p key={e} className="text-muted">
+                      {e}
+                    </p>
+                  ))}
                   <Sources chunks={r.chunks} />
                 </div>
               </details>

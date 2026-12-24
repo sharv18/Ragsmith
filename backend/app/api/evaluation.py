@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Header, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.runs import ingest_project
@@ -48,6 +48,19 @@ def evaluate_index(project_id: uuid.UUID, data: IndexEvalIn, db: Session = Depen
 @router.get("/projects/{project_id}/evaluations/{eval_id}", response_model=EvalOut)
 def get_eval(project_id: uuid.UUID, eval_id: uuid.UUID, db: Session = Depends(get_db)):
     return evaluation.get_eval(db, project_id, eval_id)
+
+
+@router.post("/projects/{project_id}/evaluations/{eval_id}/score", response_model=EvalSummary, status_code=202)
+def score_answers(
+    project_id: uuid.UUID,
+    eval_id: uuid.UUID,
+    tasks: BackgroundTasks,
+    x_requested_with: str = Header(),  # body-less POST: the header blocks cross-site requests
+    db: Session = Depends(get_db),
+):
+    run = evaluation.start_judging(db, project_id, eval_id)
+    tasks.add_task(evaluation.judge_run, db.get_bind(), run.id)
+    return run
 
 
 @router.get("/ingest/datasets/{name}", response_model=DatasetOut)

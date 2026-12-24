@@ -1,23 +1,28 @@
+import asyncio
 import csv
+import hashlib
 import io
 import json
+import logging
 import time
 import uuid
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.models import Dataset, EvalRun, IndexChunk, RagIndex, TestCase
-from app.evaluation import metrics
+from app.evaluation import judge, metrics
+from app.llm.provider import get_chat_model
 from app.rag import embeddings, retrieval
 from app.schemas.evaluation import MAX_CASES, CaseIn, IndexEvalIn, SubmittedEval
 from app.services import runs
-from app.services.builder import _owned
+from app.services.builder import _owned, generate
 
 MAX_DATASETS = 20
+log = logging.getLogger(__name__)
 
 
 def list_datasets(db: Session, project_id: uuid.UUID) -> list[Dataset]:
@@ -101,12 +106,15 @@ def _result(case: TestCase, chunks: list[dict], answer=None, latency_ms=None, er
     return result
 
 
-def _save(db: Session, project_id: uuid.UUID, dataset: Dataset, label: str, results: list[dict]) -> EvalRun:
+def _save(
+    db: Session, project_id: uuid.UUID, dataset: Dataset, label: str, results: list[dict], source: str
+) -> EvalRun:
     run = EvalRun(
         project_id=project_id,
         dataset_name=dataset.name,
         label=label,
         results=results,
+        source=source,
         summary=metrics.summarize(results),
     )
     db.add(run)
@@ -133,7 +141,7 @@ def evaluate_index(db: Session, project_id: uuid.UUID, data: IndexEvalIn) -> Eva
         chunks = [{"source": rows[i].source, "content": rows[i].content, "score": s} for i, s in hits]
         results.append(_result(case, chunks, latency_ms=latency))
     method = "varied" if data.method == "mmr" else "similar"
-    return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results)
+    return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results, "index")
 
 
 def evaluate_submitted(db: Session, project_id: uuid.UUID, data: SubmittedEval) -> EvalRun:
@@ -147,7 +155,7 @@ def evaluate_submitted(db: Session, project_id: uuid.UUID, data: SubmittedEval) 
         r = submitted[case.id]
         chunks = [{"source": c.source, "content": c.content, "score": c.score} for c in r.chunks]
         results.append(_result(case, chunks, r.answer, r.latency_ms, r.error))
-    return _save(db, project_id, dataset, data.label, results)
+    return _save(db, project_id, dataset, data.label, results, "sdk")
 
 
 def list_evals(db: Session, project_id: uuid.UUID) -> list[EvalRun]:
@@ -158,3 +166,92 @@ def list_evals(db: Session, project_id: uuid.UUID) -> list[EvalRun]:
 
 def get_eval(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
     return _owned(db, EvalRun, project_id, eval_id, "Evaluation")
+
+
+def start_judging(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
+    run = get_eval(db, project_id, eval_id)
+    if any(e.status == "running" for e in list_evals(db, project_id)):
+        raise AppError("scoring_running", "Answers are already being scored. Wait for that to finish", 409)
+    if run.source == "sdk" and not any(r["answer"] for r in run.results):
+        raise AppError("no_answers", "Your app did not return any answers to score", 409)
+    judge.make_scorer()  # fail now if the provider is not configured
+    run.status, run.judged, run.error = "running", 0, None
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def _judge_key(result: dict, answer: str | None) -> str:
+    parts = [
+        get_settings().llm_provider,
+        get_settings().llm_model,
+        result["question"],
+        result["expected_answer"],
+        [c["content"] for c in result["chunks"]],
+        answer,  # None for index runs, where the answer is generated from the chunks
+    ]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def judge_run(engine: Engine, eval_id: uuid.UUID) -> None:
+    """Background task. Saves after every question, so a stopped job can be resumed."""
+    with Session(engine) as db:
+        run = db.get(EvalRun, eval_id)
+        if run is None:
+            return
+        try:
+            asyncio.run(_judge_all(db, run))
+            run.status = "done"
+        except Exception as error:
+            log.exception("Scoring stopped")
+            db.rollback()
+            run.status = "failed"
+            run.error = (
+                "Stopped: the provider refused or rate limited the request. Press Score answers to continue"
+                if judge.is_fatal(error)
+                else "Scoring failed. See the server log"
+            )
+        db.commit()
+
+
+async def _judge_all(db: Session, run: EvalRun) -> None:
+    score = judge.make_scorer()
+    llm = get_chat_model() if run.source == "index" else None
+    cache = {
+        r["judge_key"]: r
+        for other in list_evals(db, run.project_id)
+        for r in other.results
+        if r.get("judge_key")
+    }
+    results = [dict(r) for r in run.results]
+    for position, result in enumerate(results):
+        key = _judge_key(result, None if llm else result["answer"])
+        contexts = [c["content"] for c in result["chunks"]]
+        if key in cache:
+            saved = cache[key]
+            result |= {k: saved.get(k) for k in ("answer", "faithfulness", "relevancy", "correctness", "judge_key")}
+        else:
+            if llm and not result["answer"]:
+                result["answer"] = str(generate(llm, result["question"], contexts).content)[:32_000]
+            if result["answer"]:
+                scores, errors = await score(result["question"], result["answer"], contexts, result["expected_answer"])
+                result |= scores | {"judge_errors": errors}
+                if not errors:  # incomplete scores are retried next time
+                    result["judge_key"] = key
+                    cache[key] = result
+        if not any(x.startswith("Your app raised") for x in result["reasons"]):
+            result["reasons"] = metrics.judge(result)
+        run.results = [dict(r) for r in results]  # reassign so the JSON column is saved
+        run.summary = metrics.summarize(results)
+        run.judged = position + 1
+        db.commit()
+
+
+def fail_interrupted_scoring(engine: Engine) -> None:
+    with Session(engine) as db:
+        db.execute(
+            update(EvalRun)
+            .where(EvalRun.status == "running")
+            .values(status="failed", error="Interrupted by a server restart. Press Score answers to continue")
+        )
+        db.commit()

@@ -71,6 +71,9 @@ class EvalSummary(BaseModel):
     dataset_name: str
     label: str
     summary: dict[str, Any]
+    status: str
+    judged: int
+    error: str | None
     created_at: datetime
 
 

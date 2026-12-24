@@ -14,6 +14,7 @@ from app.core.errors import error_response, register_error_handlers
 from app.core.logging import request_id, setup_logging
 from app.db.session import get_engine
 from app.services.builder import fail_interrupted_builds
+from app.services.evaluation import fail_interrupted_scoring
 
 setup_logging()
 log = logging.getLogger("app")
@@ -24,6 +25,7 @@ log = logging.getLogger("app")
 async def lifespan(_: FastAPI):
     try:
         fail_interrupted_builds(get_engine())
+        fail_interrupted_scoring(get_engine())
     except Exception:
         log.warning("Could not check for interrupted builds; is the database migrated?")
     yield

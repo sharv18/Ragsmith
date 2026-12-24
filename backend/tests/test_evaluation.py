@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 import ragsmith
 from app.evaluation import metrics
@@ -71,3 +72,45 @@ def test_sdk_evaluate(client, base):
 
     summary = sdk.evaluate(dataset["name"], rag)["summary"]
     assert summary["failed"] == 1 and summary["scored"] == 1
+
+
+def test_score_answers(client, base, monkeypatch):
+    from app.evaluation import judge
+    from app.services import evaluation
+
+    calls = []
+
+    def make_scorer():
+        async def score(question, answer, contexts, reference):
+            calls.append(question)
+            return {"faithfulness": 0.2, "relevancy": 0.9, "correctness": None}, []
+
+        return score
+
+    monkeypatch.setattr(judge, "make_scorer", make_scorer)
+    monkeypatch.setattr(evaluation, "get_chat_model", lambda: FakeListChatModel(responses=["made up"]))
+    upload(client, base)
+    client.post(f"{base}/indexes", json={"name": "v1", "chunk_size": 40, "chunk_overlap": 0})
+    index = client.get(f"{base}/indexes").json()[0]
+    dataset = add_set(client, base).json()
+    body = {"dataset_id": dataset["id"], "index_id": index["id"]}
+    header = {"X-Requested-With": "x"}
+    for _ in range(2):  # the second run is served from the cache
+        run = client.post(f"{base}/evaluations", json=body).json()
+        assert client.post(f"{base}/evaluations/{run['id']}/score", headers=header).status_code == 202
+        scored = client.get(f"{base}/evaluations/{run['id']}").json()
+        assert scored["status"] == "done" and scored["judged"] == 2
+        assert scored["summary"]["faithfulness"] == 0.2 and scored["summary"]["correctness"] is None
+        assert scored["results"][0]["answer"] == "made up"
+        assert any("Generation" in r for r in scored["results"][0]["reasons"])
+    assert len(calls) == 2
+
+
+def test_rate_limit_is_fatal_through_wrappers():
+    from app.evaluation import judge
+
+    inner = Exception("429")
+    inner.status_code = 429
+    outer = RuntimeError("wrapped")
+    outer.__cause__ = inner
+    assert judge.is_fatal(outer) and not judge.is_fatal(ValueError("bad json"))

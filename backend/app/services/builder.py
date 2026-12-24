@@ -27,6 +27,11 @@ SYSTEM_PROMPT = (
 )
 
 
+def generate(llm, question: str, contexts: list[str]):
+    context = "\n\n---\n\n".join(contexts)
+    return llm.invoke([("system", SYSTEM_PROMPT), ("human", f"Context:\n{context}\n\nQuestion: {question}")])
+
+
 def _owned(db: Session, model, project_id: uuid.UUID, item_id: uuid.UUID, what: str):
     item = db.get(model, item_id)
     if item is None or item.project_id != project_id:
@@ -162,11 +167,8 @@ def ask(db: Session, project_id: uuid.UUID, index_id: uuid.UUID, data: AskIn) ->
     hits = retrieval.search(
         embeddings.embed_query(data.question), [r.embedding for r in rows], data.top_k, data.method
     )
-    context = "\n\n---\n\n".join(rows[i].content for i, _ in hits)
     try:
-        reply = llm.invoke(
-            [("system", SYSTEM_PROMPT), ("human", f"Context:\n{context}\n\nQuestion: {data.question}")]
-        )
+        reply = generate(llm, data.question, [rows[i].content for i, _ in hits])
     except Exception as error:
         log.exception("LLM call failed")
         if getattr(error, "status_code", None) == 429:
