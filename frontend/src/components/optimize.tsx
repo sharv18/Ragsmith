@@ -6,7 +6,7 @@ import { useApi } from "@/lib/use-api";
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
 
 const describe = ({ config: c }: Experiment) =>
-  `${c.chunk_size} tokens, ${c.chunk_overlap} overlap, top ${c.top_k} ${c.method === "mmr" ? "varied" : "similar"}`;
+  `${c.chunk_size} tokens, ${c.chunk_overlap} overlap, top ${c.top_k} ${c.method === "mmr" ? "varied" : c.method === "hybrid" ? "hybrid" : "similar"}`;
 
 export function Optimize({ base, evalId }: { base: string; evalId: string }) {
   const path = `${base}/evaluations/${evalId}/optimization`;

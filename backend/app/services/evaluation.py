@@ -151,11 +151,13 @@ def evaluate_index(db: Session, project_id: uuid.UUID, data: IndexEvalIn) -> Eva
     results = []
     for case in dataset.cases:
         started = time.perf_counter()
-        hits = retrieval.search(embeddings.embed_query(case.question), vectors, data.top_k, data.method)
+        hits = retrieval.search(
+            embeddings.embed_query(case.question), vectors, data.top_k, data.method, case.question, [r.content for r in rows]
+        )
         latency = round((time.perf_counter() - started) * 1000, 1)
         chunks = [{"source": rows[i].source, "content": rows[i].content, "score": s} for i, s in hits]
         results.append(_result(case, chunks, latency_ms=latency, check_refusal=True, traps=_traps(dataset)))
-    method = "varied" if data.method == "mmr" else "similar"
+    method = {"similarity": "similar", "mmr": "varied", "hybrid": "hybrid"}[data.method]
     return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results, "index", data.model_dump(mode="json"))
 
 

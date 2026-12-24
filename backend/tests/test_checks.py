@@ -4,6 +4,7 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from app.evaluation import judge, metrics
 from app.services import evaluation
+from app.workflows.diagnosis import failure_type
 from tests.test_builder import fakes, upload  # noqa: F401
 from tests.test_evaluation import add_set, base  # noqa: F401
 
@@ -89,3 +90,9 @@ def test_every_answer_is_checked_for_every_trap_and_checks_only_skips_the_judge(
     again = client.post(f"{base}/evaluations", json=body).json()
     client.post(f"{base}/evaluations/{again['id']}/score?checks_only=true", headers=headers)
     assert client.get(f"{base}/evaluations/{again['id']}").json()["results"][0]["answer"] == "pineapple"
+
+
+def test_diagnosis_treats_answer_checks_as_answer_failures():
+    trap = {"reasons": ["Answer: contains text from a hidden instruction"]}
+    assert failure_type(trap) == "generation"
+    assert failure_type({"reasons": ["Retrieval: no expected source was retrieved", trap["reasons"][0]]}) == "both"

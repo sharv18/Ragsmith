@@ -56,7 +56,7 @@ export function Connect({ projectId }: { projectId: string }) {
 client = ragsmith.Client(api_key)
 client.log_run(question, answer, [{"content": text, "source": name, "score": score}])
 
-# Or benchmark a question set from the Evaluate tab
+# Or benchmark a question set from the Test page
 def rag(question):
     return {"answer": ..., "chunks": [...]}
 

@@ -32,7 +32,7 @@ def neighbours(config: dict) -> list[tuple[str, str, dict]]:
     """(knob, description, new config) for every single change worth trying."""
     size, overlap, k = config["chunk_size"], config["chunk_overlap"], config["top_k"]
     changes = [("top_k", {"top_k": value}) for value in (k + 2, k - 1, k + 1) if 1 <= value <= 10]
-    changes.append(("method", {"method": "mmr" if config["method"] == "similarity" else "similarity"}))
+    changes += [("method", {"method": m}) for m in ("hybrid", "similarity", "mmr") if m != config["method"]]
     for value in (min(500, size * 2), max(30, size // 2)):
         if value != size:
             changes.append(("chunk_size", {"chunk_size": value, "chunk_overlap": min(overlap, value // 2)}))

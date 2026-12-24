@@ -15,8 +15,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex h-full flex-col font-sans">
-        <header className="border-b border-line px-6 py-3">
-          <Link href="/" className="text-base font-semibold text-accent">
+        <header className="bg-ink px-5 py-3">
+          <Link href="/" className="text-base font-semibold tracking-tight text-white">
             Ragsmith
           </Link>
         </header>

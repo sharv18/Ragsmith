@@ -75,7 +75,9 @@ def _evaluator(documents: list, cases: list[dict]):
             if question not in queries:
                 queries[question] = embeddings.embed_query(question)
             started = time.perf_counter()
-            hits = retrieval.search(queries[question], vectors, config["top_k"], config["method"])
+            hits = retrieval.search(
+                queries[question], vectors, config["top_k"], config["method"], question, [c.content for _, c in chunks]
+            )
             latency = (time.perf_counter() - started) * 1000
             score = metrics.score(case["expected_sources"], [chunks[i][0] for i, _ in hits])
             result = score | {"latency_ms": latency}

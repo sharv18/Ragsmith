@@ -2,19 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { ChunkPreview } from "@/components/chunk-preview";
-import { RunView } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
-import { api, post, type Doc, type Index, type Run } from "@/lib/api";
+import { api, post, type Doc, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-export function Workbench({ projectId }: { projectId: string }) {
+export function Documents({ projectId }: { projectId: string }) {
   const base = `/projects/${projectId}`;
   const docs = useApi<Doc[]>(`${base}/documents`);
   const indexes = useApi<Index[]>(`${base}/indexes`);
   const [size, setSize] = useState(200);
   const [overlap, setOverlap] = useState(30);
-  const [previewing, setPreviewing] = useState(false);
-  const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
 
@@ -28,10 +25,7 @@ export function Workbench({ projectId }: { projectId: string }) {
 
   const error = docs.error ?? indexes.error;
   if (error) return <LoadError message={error} retry={() => (docs.reload(), indexes.reload())} />;
-  if (!docs.data || !indexes.data) return <Loading what="workbench" />;
-
-  const ready = indexes.data.filter((i) => i.status === "ready");
-  const active = ready.find((i) => i.id === chosen) ?? ready[0];
+  if (!docs.data || !indexes.data) return <Loading what="documents" />;
 
   async function run(label: string, action: () => Promise<void>) {
     setBusy(label);
@@ -80,10 +74,7 @@ export function Workbench({ projectId }: { projectId: string }) {
         max={max}
         step={10}
         value={value}
-        onChange={(e) => {
-          change(Number(e.target.value));
-          setPreviewing(true);
-        }}
+        onChange={(e) => change(Number(e.target.value))}
         className="w-full accent-accent"
       />
     </label>
@@ -140,13 +131,11 @@ export function Workbench({ projectId }: { projectId: string }) {
               disabled={!!busy || building}
               onClick={() =>
                 run("Starting…", async () => {
-                  const created = await post<Index>(`${base}/indexes`, {
+                  await post<Index>(`${base}/indexes`, {
                     name: `${size} tokens, ${overlap} overlap`,
                     chunk_size: size,
                     chunk_overlap: overlap,
                   });
-                  setChosen(created.id);
-                  setPreviewing(false);
                 })
               }
               className="btn w-full"
@@ -162,27 +151,17 @@ export function Workbench({ projectId }: { projectId: string }) {
             <ul className="space-y-1">
               {indexes.data.map((index) => (
                 <li key={index.id} className="flex items-start gap-2">
-                  <label className="flex min-w-0 flex-1 items-start gap-2">
-                    <input
-                      type="radio"
-                      name="index"
-                      disabled={index.status !== "ready"}
-                      checked={active?.id === index.id}
-                      onChange={() => {
-                        setChosen(index.id);
-                        setPreviewing(false);
-                      }}
-                      className="mt-1 accent-accent"
-                    />
-                    <span className="min-w-0">
-                      <span className="block">{index.name}</span>
-                      <span className={`block text-xs ${index.status === "failed" ? "text-bad" : "text-muted"}`}>
-                        {index.status === "ready" && `${index.chunk_count} chunks`}
-                        {index.status === "building" && `${index.embedded_count} of ${index.chunk_count} chunks embedded`}
-                        {index.status === "failed" && index.error}
-                      </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{index.name}</span>
+                    <span className={`block text-xs ${index.status === "failed" ? "text-bad" : "text-muted"}`}>
+                      {index.status === "ready" && `${index.chunk_count} chunks, ready`}
+                      {index.status === "building" && `${index.embedded_count} of ${index.chunk_count} chunks embedded`}
+                      {index.status === "failed" && index.error}
                     </span>
-                  </label>
+                    {index.status === "building" && (
+                      <progress value={index.embedded_count} max={index.chunk_count || 1} className="bar mt-1 w-full" />
+                    )}
+                  </span>
                   <button onClick={() => remove(`indexes/${index.id}`, index.name)} aria-label={`Delete index ${index.name}`} className="link">
                     Delete
                   </button>
@@ -199,73 +178,10 @@ export function Workbench({ projectId }: { projectId: string }) {
       <div className="min-w-0 flex-1 p-6 md:overflow-auto">
         {docs.data.length === 0 ? (
           <p className="text-muted">Add a document to start.</p>
-        ) : previewing || !active ? (
-          <ChunkPreview
-            base={base}
-            docs={docs.data}
-            size={size}
-            overlap={overlap}
-            close={active ? () => setPreviewing(false) : undefined}
-          />
         ) : (
-          <Ask key={active.id} path={`${base}/indexes/${active.id}/ask`} />
+          <ChunkPreview base={base} docs={docs.data} size={size} overlap={overlap} />
         )}
       </div>
-    </div>
-  );
-}
-
-function Ask({ path }: { path: string }) {
-  const [topK, setTopK] = useState(3);
-  const [method, setMethod] = useState("similarity");
-  const [answer, setAnswer] = useState<Run>();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const question = String(new FormData(event.currentTarget).get("question"));
-    setBusy(true);
-    setProblem("");
-    try {
-      setAnswer(await post<Run>(path, { question, top_k: topK, method }));
-    } catch (error) {
-      setProblem((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="space-y-6">
-      <form onSubmit={submit} className="max-w-3xl space-y-3">
-        <div className="flex gap-2">
-          <input name="question" required maxLength={2000} aria-label="Question" placeholder="Ask your documents a question" className="field text-base" />
-          <button disabled={busy} className="btn shrink-0">
-            {busy ? "Answering…" : "Ask"}
-          </button>
-        </div>
-        <details>
-          <summary className="link cursor-pointer">Retrieval settings</summary>
-          <div className="mt-2 flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">
-              Chunks to retrieve
-              <input type="number" min={1} max={10} value={topK} onChange={(e) => setTopK(Number(e.target.value))} className="field w-20" />
-            </label>
-            <label className="flex items-center gap-2">
-              Method
-              <select value={method} onChange={(e) => setMethod(e.target.value)} className="field w-auto">
-                <option value="similarity">Most similar</option>
-                <option value="mmr">Similar but varied</option>
-              </select>
-            </label>
-          </div>
-        </details>
-        <p aria-live="polite" className="text-bad">
-          {problem}
-        </p>
-      </form>
-      {answer && <RunView run={answer} />}
     </div>
   );
 }

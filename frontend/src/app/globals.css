@@ -31,12 +31,76 @@ body {
     @apply w-full rounded-md border border-line bg-canvas px-3 py-2 placeholder:text-muted;
   }
   .btn {
-    @apply rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-ink/80 disabled:opacity-50;
+    @apply rounded-md bg-accent px-4 py-2 font-medium text-white transition hover:bg-ink/80 active:scale-[0.98] disabled:opacity-50;
   }
   .btn-quiet {
     @apply rounded-md border border-line bg-canvas px-4 py-2 font-medium hover:border-accent disabled:opacity-50;
   }
   .link {
     @apply text-muted underline-offset-2 hover:text-ink hover:underline;
+  }
+  .nav {
+    @apply relative rounded-md px-3 py-2 text-left whitespace-nowrap text-white/60 transition-colors hover:text-white aria-[current=page]:bg-white/15 aria-[current=page]:text-white;
+  }
+  .row {
+    @apply block w-full border-l-2 border-transparent px-5 py-2.5 text-left transition-colors hover:bg-tint aria-[current=true]:border-accent aria-[current=true]:bg-canvas;
+  }
+  .cell {
+    @apply h-8 w-3.5 origin-bottom rounded-sm transition-transform hover:-translate-y-1 focus-visible:-translate-y-1;
+    animation: grow 0.35s ease-out both;
+  }
+  .bar {
+    @apply h-1.5 appearance-none overflow-hidden rounded-full bg-line;
+  }
+  .bar::-webkit-progress-bar {
+    @apply bg-line;
+  }
+  .bar::-webkit-progress-value {
+    @apply bg-accent;
+    transition: inline-size 0.6s ease-out;
+  }
+  .bar::-moz-progress-bar {
+    @apply bg-accent;
+  }
+  .enter {
+    animation: enter 0.25s ease-out both;
+  }
+  /* Panels open smoothly where the browser supports it; elsewhere they open at once. */
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+  .fold::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.25s ease-out,
+      content-visibility 0.25s allow-discrete;
+  }
+  .fold[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes grow {
+  from {
+    opacity: 0;
+    scale: 1 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::details-content {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -67,7 +67,10 @@ class Corpus:
         self.chunks, self.top_k, self.method = chunks, top_k, method
 
     def search(self, query: str, top_k: int, method: str = "similarity") -> list[dict]:
-        hits = retrieval.search(embeddings.embed_query(query), [c.embedding for c in self.chunks], top_k, method)
+        hits = retrieval.search(
+            embeddings.embed_query(query), [c.embedding for c in self.chunks], top_k, method,
+            query, [c.content for c in self.chunks],
+        )
         return [
             {"rank": rank, "source": self.chunks[i].source, "score": score, "text": self.chunks[i].content[:200]}
             for rank, (i, score) in enumerate(hits, start=1)
@@ -87,7 +90,7 @@ def make_tools(corpus: Corpus) -> list:
         return json.dumps(found[:8] or "No such source")
 
     @tool
-    def try_retrieval_settings(question: str, top_k: int, method: Literal["similarity", "mmr"]) -> str:
+    def try_retrieval_settings(question: str, top_k: int, method: Literal["similarity", "mmr", "hybrid"]) -> str:
         """Dry run of other retrieval settings on the question. Changes nothing."""
         return json.dumps(corpus.search(question, max(1, min(top_k, 10)), method))
 
@@ -96,7 +99,7 @@ def make_tools(corpus: Corpus) -> list:
 
 def failure_type(result: dict) -> str:
     kinds = {reason.split(" ")[0].rstrip(":") for reason in result["reasons"]}
-    if "Generation" in kinds:
+    if kinds & {"Generation", "Answer"}:
         return "both" if "Retrieval" in kinds else "generation"
     return "retrieval"
 
@@ -119,7 +122,7 @@ def _collect(result: dict, corpus: Corpus | None) -> list[str]:
         facts.append(f"Expected sources: {', '.join(result['expected_sources'])}")
     if corpus:
         facts.append(f"Run settings: top_k={corpus.top_k}, method={corpus.method}, {len(corpus.chunks)} chunks in index")
-        ranked = corpus.search(result["question"], len(corpus.chunks))
+        ranked = corpus.search(result["question"], len(corpus.chunks), corpus.method)
         for source in result["expected_sources"]:
             name = source.replace("\\", "/").rsplit("/", 1)[-1].lower()
             best = next((h for h in ranked if h["source"].lower() == name), None)

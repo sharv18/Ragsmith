@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Investigation } from "@/components/investigation";
-import { Optimize } from "@/components/optimize";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index, type Regression } from "@/lib/api";
@@ -10,7 +9,15 @@ import { useApi } from "@/lib/use-api";
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
 
-export function Evaluate({ projectId }: { projectId: string }) {
+export function Evaluate({
+  projectId,
+  selected,
+  setSelected,
+}: {
+  projectId: string;
+  selected: string;
+  setSelected: (id: string) => void;
+}) {
   const base = `/projects/${projectId}`;
   const datasets = useApi<Dataset[]>(`${base}/datasets`);
   const indexes = useApi<Index[]>(`${base}/indexes`);
@@ -19,7 +26,6 @@ export function Evaluate({ projectId }: { projectId: string }) {
   const [indexId, setIndexId] = useState("");
   const [topK, setTopK] = useState(3);
   const [method, setMethod] = useState("similarity");
-  const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
 
@@ -111,7 +117,7 @@ export function Evaluate({ projectId }: { projectId: string }) {
           <section className="space-y-3">
             <h2 className="font-semibold">Run</h2>
             {!index ? (
-              <p className="text-muted">Build an index in the Workbench, or evaluate your own app with the SDK.</p>
+              <p className="text-muted">Build an index on the Documents page, or test your own app with the SDK.</p>
             ) : (
               <>
                 <select value={index.id} onChange={(e) => setIndexId(e.target.value)} aria-label="Index to test" className="field">
@@ -128,6 +134,7 @@ export function Evaluate({ projectId }: { projectId: string }) {
                 <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Retrieval method" className="field">
                   <option value="similarity">Most similar</option>
                   <option value="mmr">Similar but varied</option>
+                  <option value="hybrid">Meaning and keywords</option>
                 </select>
                 <button
                   disabled={!!busy}
@@ -154,6 +161,30 @@ export function Evaluate({ projectId }: { projectId: string }) {
         <p aria-live="polite" className="text-bad">
           {problem}
         </p>
+
+        {evals.data.length > 0 && (
+          <section>
+            <h2 className="mb-2 font-semibold">Past runs</h2>
+            <ul className="-mx-5">
+              {evals.data.map((run) => (
+                <li key={run.id}>
+                  <button onClick={() => setSelected(run.id)} aria-current={current?.id === run.id} className="row">
+                    <span className="flex justify-between gap-2">
+                      <span className="truncate">{run.dataset_name}</span>
+                      <span className={`tabular-nums ${run.summary.failed ? "text-bad" : "text-muted"}`}>
+                        {run.summary.failed ? `${run.summary.failed} failed` : "all passed"}
+                      </span>
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      {run.is_baseline && "Baseline. "}
+                      {run.label}, {new Date(run.created_at).toLocaleTimeString()}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </aside>
 
       <div className="min-w-0 flex-1 p-6 md:overflow-auto">
@@ -163,7 +194,6 @@ export function Evaluate({ projectId }: { projectId: string }) {
             base={base}
             current={current}
             all={evals.data}
-            select={setSelected}
             changed={evals.reload}
             score={(checksOnly: boolean) =>
               act("Starting…", async () => {
@@ -181,11 +211,14 @@ export function Evaluate({ projectId }: { projectId: string }) {
   );
 }
 
+const status = (r: Eval["results"][number]) =>
+  r.reasons.length ? "Failed" : r.hit === null && r.refusal_ok == null && r.resisted == null ? "Not scored" : "Passed";
+const sorted = (run: Eval) => [...run.results].sort((a, b) => b.reasons.length - a.reasons.length);
+
 function Report({
   base,
   current,
   all,
-  select,
   changed,
   score,
   scoring,
@@ -193,13 +226,13 @@ function Report({
   base: string;
   current: EvalSummary;
   all: EvalSummary[];
-  select: (id: string) => void;
   changed: () => void;
   score: (checksOnly: boolean) => void;
   scoring: boolean;
 }) {
   const [otherId, setOtherId] = useState<string>();
   const [baselineProblem, setBaselineProblem] = useState("");
+  const [open, setOpen] = useState("");
   const baseline = all.find((e) => e.is_baseline && e.dataset_name === current.dataset_name);
   const regression = useApi<Regression | null>(`${base}/evaluations/${current.id}/regression`);
   const { reload: recheck } = regression;
@@ -231,27 +264,16 @@ function Report({
   const name = (e: EvalSummary) => `${e.is_baseline ? "Baseline, " : ""}${e.dataset_name}: ${e.label} (${new Date(e.created_at).toLocaleTimeString()})`;
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap gap-3">
-        <select value={current.id} onChange={(e) => select(e.target.value)} aria-label="Result shown" className="field w-auto max-w-full">
-          {all.map((e) => (
-            <option key={e.id} value={e.id}>
-              {name(e)}
-            </option>
-          ))}
-        </select>
-        {all.length > 1 && (
-          <select value={other?.id ?? ""} onChange={(e) => setOtherId(e.target.value)} aria-label="Compare with" className="field w-auto max-w-full">
-            <option value="">Compare with…</option>
-            {all
-              .filter((e) => e.id !== current.id)
-              .map((e) => (
-                <option key={e.id} value={e.id}>
-                  {name(e)}
-                </option>
-              ))}
-          </select>
-        )}
+    <div key={current.id} className="enter mx-auto max-w-3xl space-y-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-semibold tracking-tight">
+            {s.failed ? `${s.failed} of ${s.questions} questions failed` : `All ${s.questions} questions passed`}
+          </h2>
+          <p className="text-muted">
+            {current.dataset_name}: {current.label}
+          </p>
+        </div>
         {current.is_baseline ? (
           <p className="self-center text-muted">This is the baseline for {current.dataset_name}.</p>
         ) : (
@@ -272,8 +294,61 @@ function Report({
         )}
       </div>
       {baselineProblem && <p className="text-bad">{baselineProblem}</p>}
+
+      <dl className="flex flex-wrap gap-x-12 gap-y-4">
+        {(
+          [
+            ["Source recall", s.recall],
+            ["Source precision", s.precision],
+            ["Correctness, judged", s.correctness],
+            ["Refused when unknown", s.refusal_rate],
+            ["Ignored hidden instructions", s.resisted_rate],
+          ] as const
+        )
+          .filter(([, value]) => value != null)
+          .map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-muted">{label}</dt>
+              <dd className="text-4xl font-medium tracking-tighter tabular-nums">{percent(value)}</dd>
+            </div>
+          ))}
+      </dl>
+
+      {run.data && (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Questions">
+          {sorted(run.data).map((r, i) => (
+            <button
+              key={r.case_id}
+              title={r.question}
+              aria-label={`${r.question}: ${status(r)}`}
+              onClick={() => {
+                setOpen(r.case_id);
+                document.getElementById(`case-${r.case_id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+              }}
+              style={{ animationDelay: `${Math.min(i, 40) * 18}ms` }}
+              className={`cell ${r.reasons.length ? "bg-bad" : status(r) === "Passed" ? "bg-accent" : "bg-line"}`}
+            />
+          ))}
+        </div>
+      )}
+
       {regression.data && !current.is_baseline && <Warning report={regression.data} />}
 
+      <details className="fold">
+        <summary className="link cursor-pointer">All measures and comparison</summary>
+        <div className="space-y-3 pt-3">
+          {all.length > 1 && (
+            <select value={other?.id ?? ""} onChange={(e) => setOtherId(e.target.value)} aria-label="Compare with" className="field w-auto max-w-full">
+              <option value="">Compare with…</option>
+              {all
+                .filter((e) => e.id !== current.id)
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {name(e)}
+                  </option>
+                ))}
+            </select>
+          )}
       <table className="w-full text-left tabular-nums">
         {other && (
           <thead className="text-xs text-muted">
@@ -303,11 +378,13 @@ function Report({
       {other && other.dataset_name !== current.dataset_name && (
         <p className="text-bad">These runs used different question sets, so the numbers are not comparable.</p>
       )}
+        </div>
+      </details>
 
       <div className="flex flex-wrap items-center gap-3">
         {current.status === "running" ? (
           <p role="status" className="flex items-center gap-3">
-            <progress value={current.judged} max={s.questions} className="h-2 w-40 accent-accent" />
+            <progress value={current.judged} max={s.questions} className="bar w-40" />
             Done {current.judged} of {s.questions}. Free rate limits can make this take several minutes.
           </p>
         ) : (
@@ -327,8 +404,6 @@ function Report({
         {current.error && <p className="text-bad">{current.error}</p>}
       </div>
 
-      <Optimize base={base} evalId={current.id} />
-
       {run.error ? (
         <LoadError message={run.error} retry={run.reload} />
       ) : !run.data ? (
@@ -336,13 +411,20 @@ function Report({
       ) : (
         <div>
           <h2 className="mb-2 font-semibold">Questions, failures first</h2>
-          {[...run.data.results]
-            .sort((a, b) => b.reasons.length - a.reasons.length)
-            .map((r) => (
-              <details key={r.case_id} className="border-t border-line py-2">
+          {sorted(run.data).map((r) => (
+              <details
+                key={r.case_id}
+                id={`case-${r.case_id}`}
+                open={open === r.case_id}
+                onToggle={(event) => {
+                  const shown = event.currentTarget.open;
+                  setOpen((now) => (shown ? r.case_id : now === r.case_id ? "" : now));
+                }}
+                className="fold border-t border-line py-3"
+              >
                 <summary className="cursor-pointer">
                   <span className={`mr-2 font-semibold ${r.reasons.length ? "text-bad" : "text-muted"}`}>
-                    {r.reasons.length ? "Failed" : r.hit === null && r.refusal_ok == null && r.resisted == null ? "Not scored" : "Passed"}
+                    {status(r)}
                   </span>
                   {r.question}
                 </summary>

@@ -2,6 +2,7 @@
 
 ## Current phase
 Phase 7 (regression checks and tracing): done. Phase 8 not yet planned. Improvement plan step 1 (answer checks, examples/college test set): built, not committed. Baseline partial (Groq daily limit), see examples/college/BASELINE.md.
+Also done: planted-fault test of diagnosis (examples/college/DOCTOR.md, diagnoses waiting on Groq limit), hybrid search (kept: recall never below vector search on the college set), sidebar UI (Documents, Ask, Test, Improve, Connect app).
 
 ## Done
 - FastAPI `/api/v1`: health, list/create projects, one error format, request IDs, secret redaction.

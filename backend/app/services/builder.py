@@ -166,7 +166,8 @@ def ask(db: Session, project_id: uuid.UUID, index_id: uuid.UUID, data: AskIn) ->
     started = time.perf_counter()
     rows = list(db.scalars(select(IndexChunk).where(IndexChunk.index_id == index_id).order_by(IndexChunk.ordinal)))
     hits = retrieval.search(
-        embeddings.embed_query(data.question), [r.embedding for r in rows], data.top_k, data.method
+        embeddings.embed_query(data.question), [r.embedding for r in rows], data.top_k, data.method,
+        data.question, [r.content for r in rows],
     )
     try:
         reply = generate(llm, data.question, [rows[i].content for i, _ in hits])

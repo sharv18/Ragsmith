@@ -1,44 +1,58 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { Ask } from "@/components/ask";
 import { Connect } from "@/components/connect";
+import { Documents } from "@/components/documents";
 import { Evaluate } from "@/components/evaluate";
-import { Runs } from "@/components/runs";
+import { Improve } from "@/components/improve";
 import { LoadError, Loading } from "@/components/states";
-import { Workbench } from "@/components/workbench";
 import type { Project } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
-const TABS = ["Workbench", "Evaluate", "History", "Connect your app"] as const;
+const PAGES = ["Documents", "Ask", "Test", "Improve", "Connect app"] as const;
 
 export function ProjectView({ projectId }: { projectId: string }) {
   const { data: project, error, reload } = useApi<Project>(`/projects/${projectId}`);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Workbench");
+  const [page, setPage] = useState<(typeof PAGES)[number]>("Documents");
+  const [selected, setSelected] = useState("");
 
   if (error) return <LoadError message={error} retry={reload} />;
   if (!project) return <Loading what="project" />;
+  const run = { projectId, selected, setSelected };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line px-6 pt-4">
-        <h1 className="pb-3 text-xl font-semibold">{project.name}</h1>
-        <nav aria-label="Project" className="flex gap-6">
-          {TABS.map((name) => (
+    <div className="flex h-full flex-col md:flex-row">
+      <div className="shrink-0 bg-ink text-white md:flex md:w-52 md:flex-col">
+        <div className="px-5 pt-4 md:pb-4">
+          <Link href="/" className="text-xs text-white/60 hover:text-white">
+            All projects
+          </Link>
+          <h1 className="truncate text-base font-semibold" title={project.name}>
+            {project.name}
+          </h1>
+        </div>
+        <nav aria-label="Project" className="flex gap-1 overflow-x-auto p-2 md:flex-1 md:flex-col">
+          {PAGES.map((name) => (
             <button
               key={name}
-              onClick={() => setTab(name)}
-              aria-current={tab === name ? "page" : undefined}
-              className="border-b-2 border-transparent pb-3 text-muted hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
+              onClick={() => setPage(name)}
+              aria-current={page === name ? "page" : undefined}
+              className={`nav ${name === "Connect app" ? "md:mt-auto" : ""}`}
             >
               {name}
             </button>
           ))}
         </nav>
       </div>
-      {tab === "Workbench" && <Workbench projectId={projectId} />}
-      {tab === "Evaluate" && <Evaluate projectId={projectId} />}
-      {tab === "History" && <Runs projectId={projectId} />}
-      {tab === "Connect your app" && <Connect projectId={projectId} />}
+      <div key={page} className="enter flex min-h-0 min-w-0 flex-1 flex-col">
+        {page === "Documents" && <Documents projectId={projectId} />}
+        {page === "Ask" && <Ask projectId={projectId} />}
+        {page === "Test" && <Evaluate {...run} />}
+        {page === "Improve" && <Improve {...run} />}
+        {page === "Connect app" && <Connect projectId={projectId} />}
+      </div>
     </div>
   );
 }

@@ -31,7 +31,7 @@ class IndexIn(ChunkParams):
 class AskIn(Strict):
     question: str = Field(min_length=1, max_length=2_000)
     top_k: int = Field(default=4, ge=1, le=10)
-    method: Literal["similarity", "mmr"] = "similarity"
+    method: Literal["similarity", "mmr", "hybrid"] = "similarity"
 
 
 class Out(BaseModel):

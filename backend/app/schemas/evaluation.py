@@ -51,7 +51,7 @@ class IndexEvalIn(Strict):
     dataset_id: uuid.UUID
     index_id: uuid.UUID
     top_k: int = Field(default=3, ge=1, le=10)
-    method: Literal["similarity", "mmr"] = "similarity"
+    method: Literal["similarity", "mmr", "hybrid"] = "similarity"
 
 
 class SubmittedResult(Strict):
