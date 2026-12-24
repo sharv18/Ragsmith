@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, MetaData, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, MetaData, String, Text, UniqueConstraint, Uuid, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, REAL
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -164,6 +164,7 @@ class EvalRun(Base):
     status: Mapped[str] = mapped_column(String(10), default="done", server_default="done")
     judged: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     config: Mapped[dict | None] = mapped_column(JsonB)
+    is_baseline: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

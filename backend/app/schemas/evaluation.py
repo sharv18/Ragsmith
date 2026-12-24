@@ -73,12 +73,17 @@ class EvalSummary(BaseModel):
     summary: dict[str, Any]
     status: str
     judged: int
+    is_baseline: bool
     error: str | None
     created_at: datetime
 
 
 class EvalOut(EvalSummary):
     results: list[dict[str, Any]]
+
+
+class SubmittedOut(EvalSummary):
+    regression: dict[str, Any] | None = None
 
 
 class OptimizeIn(Strict):

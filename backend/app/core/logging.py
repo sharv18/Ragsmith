@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
 
-SECRET = re.compile(r"(gsk_|nvapi-|rsk_)[A-Za-z0-9_\-]+|(?<=://)([^:/@\s]+):[^@\s]+(?=@)")
+SECRET = re.compile(r"(gsk_|nvapi-|rsk_|lsv2_)[A-Za-z0-9_\-]+|(?<=://)([^:/@\s]+):[^@\s]+(?=@)")
 
 
 def redact(text: str) -> str:

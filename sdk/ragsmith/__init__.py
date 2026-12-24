@@ -74,6 +74,7 @@ class Client:
         """Run your app on every question of a set and have RAGSMITH score it.
 
         `rag(question)` returns {"chunks": [...], "answer": "..."}. Returns the run summary.
+        If the set has a baseline, result["regression"]["worse"] says whether this run is worse, for use in CI.
         Unlike log_run this raises on failure, because you asked for a result.
         """
         data = self._call("/datasets/" + urllib.parse.quote(dataset, safe=""))

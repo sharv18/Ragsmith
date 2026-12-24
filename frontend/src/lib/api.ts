@@ -87,6 +87,7 @@ export type EvalSummary = {
   created_at: string;
   status: "running" | "done" | "failed";
   judged: number;
+  is_baseline: boolean;
   error: string | null;
   summary: {
     questions: number;
@@ -142,4 +143,12 @@ export type Optimization = {
   best: number;
   status: "running" | "done" | "failed";
   stop_reason: string | null;
+};
+
+export type Regression = {
+  baseline_label: string;
+  worse: boolean;
+  drops: { metric: string; before: number; after: number }[];
+  newly_failing: string[];
+  fixed: string[];
 };

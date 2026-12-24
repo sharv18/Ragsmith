@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2
     groq_api_key: SecretStr = SecretStr("")
     nvidia_api_key: SecretStr = SecretStr("")
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr = SecretStr("")
+    langsmith_project: str = "ragsmith"
 
     @property
     def database_url(self) -> URL:

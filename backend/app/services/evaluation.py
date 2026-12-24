@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.models import Dataset, EvalRun, IndexChunk, RagIndex, TestCase
-from app.evaluation import judge, metrics
+from app.evaluation import judge, metrics, regression
 from app.llm.provider import get_chat_model
 from app.rag import embeddings, retrieval
 from app.schemas.evaluation import MAX_CASES, CaseIn, IndexEvalIn, SubmittedEval
@@ -256,3 +256,30 @@ def fail_interrupted_scoring(engine: Engine) -> None:
             .values(status="failed", error="Interrupted by a server restart. Press Score answers to continue")
         )
         db.commit()
+
+
+def _baseline(db: Session, run: EvalRun) -> EvalRun | None:
+    query = select(EvalRun).where(
+        EvalRun.project_id == run.project_id, EvalRun.dataset_name == run.dataset_name, EvalRun.is_baseline
+    )
+    return db.scalars(query).first()
+
+
+def set_baseline(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
+    """One baseline per question set."""
+    run = get_eval(db, project_id, eval_id)
+    old = _baseline(db, run)
+    if old:
+        old.is_baseline = False
+    run.is_baseline = True
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def regression_report(db: Session, run: EvalRun) -> dict | None:
+    """None when there is nothing to compare with."""
+    baseline = _baseline(db, run)
+    if baseline is None or baseline.id == run.id:
+        return None
+    return regression.compare(baseline, run)

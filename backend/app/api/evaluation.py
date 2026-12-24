@@ -14,6 +14,7 @@ from app.schemas.evaluation import (
     OptimizationOut,
     OptimizeIn,
     SubmittedEval,
+    SubmittedOut,
 )
 from app.services import diagnosis, evaluation, optimization
 
@@ -107,6 +108,21 @@ def start_optimization(
     return record
 
 
+@router.post("/projects/{project_id}/evaluations/{eval_id}/baseline", response_model=EvalSummary)
+def set_baseline(
+    project_id: uuid.UUID,
+    eval_id: uuid.UUID,
+    x_requested_with: str = Header(),
+    db: Session = Depends(get_db),
+):
+    return evaluation.set_baseline(db, project_id, eval_id)
+
+
+@router.get("/projects/{project_id}/evaluations/{eval_id}/regression")
+def get_regression(project_id: uuid.UUID, eval_id: uuid.UUID, db: Session = Depends(get_db)):
+    return evaluation.regression_report(db, evaluation.get_eval(db, project_id, eval_id))
+
+
 @router.get("/ingest/datasets/{name}", response_model=DatasetOut)
 def dataset_for_sdk(name: str, project_id: uuid.UUID = Depends(ingest_project), db: Session = Depends(get_db)):
     for dataset in evaluation.list_datasets(db, project_id):
@@ -115,6 +131,9 @@ def dataset_for_sdk(name: str, project_id: uuid.UUID = Depends(ingest_project), 
     raise AppError("not_found", "Question set not found", 404)
 
 
-@router.post("/ingest/evaluations", response_model=EvalSummary, status_code=201)
+@router.post("/ingest/evaluations", response_model=SubmittedOut, status_code=201)
 def submit_eval(data: SubmittedEval, project_id: uuid.UUID = Depends(ingest_project), db: Session = Depends(get_db)):
-    return evaluation.evaluate_submitted(db, project_id, data)
+    run = evaluation.evaluate_submitted(db, project_id, data)
+    out = SubmittedOut.model_validate(run)
+    out.regression = evaluation.regression_report(db, run)
+    return out

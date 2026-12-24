@@ -10,6 +10,8 @@ from app.api.builder import router as builder_router
 from app.api.evaluation import router as evaluation_router
 from app.api.routes import router
 from app.api.runs import router as runs_router
+from app.core.config import get_settings
+from app.core.tracing import configure_tracing
 from app.core.errors import error_response, register_error_handlers
 from app.core.logging import request_id, setup_logging
 from app.db.session import get_engine
@@ -24,6 +26,7 @@ log = logging.getLogger("app")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    configure_tracing(get_settings())
     try:
         fail_interrupted_builds(get_engine())
         fail_interrupted_scoring(get_engine())

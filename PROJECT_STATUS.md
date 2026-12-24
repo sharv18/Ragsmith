@@ -1,7 +1,7 @@
 # RAGSMITH status
 
 ## Current phase
-Phase 6 (optimization loop): built and verified, not committed. Phase 7 not yet planned.
+Phase 7 (regression checks and tracing): done. Phase 8 not yet planned.
 
 ## Done
 - FastAPI `/api/v1`: health, list/create projects, one error format, request IDs, secret redaction.
@@ -19,6 +19,8 @@ Phase 6 (optimization loop): built and verified, not committed. Phase 7 not yet 
 
 - Find better retrieval settings: a LangGraph loop (`backend/app/workflows/optimization.py`) changes one setting at a time within a budget, on in-memory indexes, with no LLM calls (migration `0007`). Embedding models are not compared, and there is no held-out question set.
 
+- Baseline per question set with regression warnings (`backend/app/evaluation/regression.py`, migration `0008`); SDK results include `regression` for CI. No trend chart.
+
 ## Decisions
 - Modular monolith; local PostgreSQL; Python 3.12 via `uv`.
 - No Docker until Phase 7. pgvector added when first needed.
@@ -35,9 +37,9 @@ Phase 6 (optimization loop): built and verified, not committed. Phase 7 not yet 
 5. Tests: `uv run pytest` in `backend`; `npm run lint` and `npm run build` in `frontend`.
 
 ## Known limitations
-- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0007` applied. Unit tests use SQLite.
+- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0008` applied. Unit tests use SQLite.
 - `.env` values override environment variables.
-- Diagnosis has no checkpointing or human-approval interrupts yet, and runs inside the request. LangSmith is not wired to `.env`.
+- Diagnosis has no checkpointing or human-approval interrupts yet, and runs inside the request. LangSmith tracing is wired (`LANGSMITH_*` in `.env`, off by default) but not tested with a real key.
 - No authentication: local use only.
 - Judged scores are model judgements, can vary or be wrong, and use provider rate limit. NVIDIA judging is untested.
 - Vectors are stored as arrays and searched in Python (fine up to 5,000 chunks; no pgvector).
@@ -48,7 +50,7 @@ Phase 6 (optimization loop): built and verified, not committed. Phase 7 not yet 
 - NVIDIA calls have no timeout or retry settings yet.
 
 ## Next
-Plan Phase 7 (observability and regression).
+Plan Phase 8 (reports, export, Docker, deployment).
 
 ## Roadmap (restructured 2026-12-24)
 1. Foundation (done)

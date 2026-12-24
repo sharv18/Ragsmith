@@ -5,7 +5,7 @@ import { Investigation } from "@/components/investigation";
 import { Optimize } from "@/components/optimize";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
-import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index } from "@/lib/api";
+import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index, type Regression } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
@@ -164,6 +164,7 @@ export function Evaluate({ projectId }: { projectId: string }) {
             current={current}
             all={evals.data}
             select={setSelected}
+            changed={evals.reload}
             score={() =>
               act("Starting…", async () => {
                 await api(`${base}/evaluations/${current.id}/score`, { method: "POST" });
@@ -185,6 +186,7 @@ function Report({
   current,
   all,
   select,
+  changed,
   score,
   scoring,
 }: {
@@ -192,10 +194,18 @@ function Report({
   current: EvalSummary;
   all: EvalSummary[];
   select: (id: string) => void;
+  changed: () => void;
   score: () => void;
   scoring: boolean;
 }) {
-  const [otherId, setOtherId] = useState("");
+  const [otherId, setOtherId] = useState<string>();
+  const [baselineProblem, setBaselineProblem] = useState("");
+  const baseline = all.find((e) => e.is_baseline && e.dataset_name === current.dataset_name);
+  const regression = useApi<Regression | null>(`${base}/evaluations/${current.id}/regression`);
+  const { reload: recheck } = regression;
+  useEffect(() => {
+    recheck();
+  }, [baseline?.id, current.judged, current.status, recheck]);
   const run = useApi<Eval>(`${base}/evaluations/${current.id}`);
   const { reload } = run;
   const diagnoses = useApi<Diagnosis[]>(`${base}/evaluations/${current.id}/diagnoses`);
@@ -203,7 +213,8 @@ function Report({
     reload();
   }, [current.judged, current.status, reload]);
   const missing = run.data?.results.some((r) => r.judge_errors?.length);
-  const other = all.find((e) => e.id === otherId);
+  // The baseline is compared by default.
+  const other = all.find((e) => e.id === (otherId ?? baseline?.id) && e.id !== current.id);
   const s = current.summary;
   const metrics = [
     ["Failed", (x: EvalSummary["summary"]) => `${x.failed} of ${x.questions}`, "Questions with a missed source or an error"],
@@ -215,7 +226,7 @@ function Report({
     ["Answer relevancy*", (x: EvalSummary["summary"]) => percent(x.relevancy), "How directly the answer addresses the question"],
     ["Correctness*", (x: EvalSummary["summary"]) => percent(x.correctness), "Agreement with the expected answer"],
   ] as const;
-  const name = (e: EvalSummary) => `${e.dataset_name}: ${e.label} (${new Date(e.created_at).toLocaleTimeString()})`;
+  const name = (e: EvalSummary) => `${e.is_baseline ? "Baseline, " : ""}${e.dataset_name}: ${e.label} (${new Date(e.created_at).toLocaleTimeString()})`;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -228,7 +239,7 @@ function Report({
           ))}
         </select>
         {all.length > 1 && (
-          <select value={otherId} onChange={(e) => setOtherId(e.target.value)} aria-label="Compare with" className="field w-auto max-w-full">
+          <select value={other?.id ?? ""} onChange={(e) => setOtherId(e.target.value)} aria-label="Compare with" className="field w-auto max-w-full">
             <option value="">Compare with…</option>
             {all
               .filter((e) => e.id !== current.id)
@@ -239,7 +250,27 @@ function Report({
               ))}
           </select>
         )}
+        {current.is_baseline ? (
+          <p className="self-center text-muted">This is the baseline for {current.dataset_name}.</p>
+        ) : (
+          <button
+            onClick={async () => {
+              setBaselineProblem("");
+              try {
+                await api(`${base}/evaluations/${current.id}/baseline`, { method: "POST" });
+                changed();
+              } catch (e) {
+                setBaselineProblem((e as Error).message);
+              }
+            }}
+            className="btn-quiet"
+          >
+            Set as baseline
+          </button>
+        )}
       </div>
+      {baselineProblem && <p className="text-bad">{baselineProblem}</p>}
+      {regression.data && !current.is_baseline && <Warning report={regression.data} />}
 
       <table className="w-full text-left tabular-nums">
         {other && (
@@ -337,6 +368,29 @@ function Report({
             ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function Warning({ report }: { report: Regression }) {
+  return (
+    <div role="status" className={`space-y-1 rounded-md border p-4 ${report.worse ? "border-bad" : "border-line"}`}>
+      <p className={`font-semibold ${report.worse ? "text-bad" : ""}`}>
+        {report.worse ? "Worse than the baseline" : "No worse than the baseline"}
+      </p>
+      {report.drops.map((d) => (
+        <p key={d.metric}>
+          {d.metric.replace("_", " ")}: {percent(d.before)} to {percent(d.after)}
+        </p>
+      ))}
+      {report.newly_failing.map((q) => (
+        <p key={q}>Now fails: {q}</p>
+      ))}
+      {report.fixed.map((q) => (
+        <p key={q} className="text-muted">
+          Now passes: {q}
+        </p>
+      ))}
     </div>
   );
 }
