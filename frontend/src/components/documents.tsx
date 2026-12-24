@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChunkPreview } from "@/components/chunk-preview";
-import { Machine, useLoop } from "@/components/machine";
+import { Sheets } from "@/components/sheets";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Doc, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -16,7 +16,7 @@ export function Documents({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [over, setOver] = useState(false);
-  const frame = useLoop([0, 1]);
+  const [queue, setQueue] = useState<{ name: string; state: "waiting" | "reading" | "added" | "failed" }[]>([]);
 
   const building = indexes.data?.some((i) => i.status === "building");
   const { reload } = indexes;
@@ -45,16 +45,26 @@ export function Documents({ projectId }: { projectId: string }) {
   }
 
   function upload(files: File[]) {
+    if (!files.length) return;
+    setQueue(files.map((file) => ({ name: file.name, state: "waiting" })));
+    const mark = (at: number, state: "reading" | "added" | "failed") =>
+      setQueue((now) => now.map((item, i) => (i === at ? { ...item, state } : item)));
     run("Reading files…", async () => {
       const failed: string[] = [];
-      for (const file of files) {
+      for (const [at, file] of files.entries()) {
+        mark(at, "reading");
         const body = new FormData();
         body.append("file", file);
-        await api(`${base}/documents`, { method: "POST", body }).catch((e: Error) =>
-          failed.push(`${file.name}: ${e.message}`),
+        await api(`${base}/documents`, { method: "POST", body }).then(
+          () => mark(at, "added"),
+          (e: Error) => {
+            mark(at, "failed");
+            failed.push(`${file.name}: ${e.message}`);
+          },
         );
       }
       if (failed.length) throw new Error(failed.join(" "));
+      setQueue([]);
     });
   }
 
@@ -78,61 +88,81 @@ export function Documents({ projectId }: { projectId: string }) {
         step={10}
         value={value}
         onChange={(e) => change(Number(e.target.value))}
-        className="w-full accent-accent"
+        className="range mt-2"
       />
     </label>
   );
 
+  const pick = (
+    <input
+      type="file"
+      multiple
+      accept=".pdf,.txt,.md"
+      disabled={!!busy}
+      onChange={(e) => {
+        upload(Array.from(e.target.files ?? []));
+        e.target.value = "";
+      }}
+      className="sr-only"
+    />
+  );
+  const drop = {
+    onDragOver: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: (e: React.DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      upload(Array.from(e.dataTransfer.files));
+    },
+  };
+  const progress = queue.length > 0 && (
+    <ul aria-live="polite" className="w-full max-w-sm space-y-1 text-left">
+      {queue.map((item, i) => (
+        <li key={i} className="enter flex items-center gap-3 rounded-md border border-line bg-canvas px-3 py-2 text-ink">
+          <span className="min-w-0 flex-1 truncate">{item.name}</span>
+          <span className={`text-xs ${item.state === "failed" ? "text-bad" : "text-muted"} ${item.state === "reading" ? "shimmer" : ""}`}>
+            {item.state}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+
   if (docs.data.length === 0 && indexes.data.length === 0)
     return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 md:p-6" {...drop}>
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            upload(Array.from(e.dataTransfer.files));
-          }}
-          className={`flex min-h-80 flex-1 flex-col justify-end gap-8 p-8 transition-colors md:p-10 ${over ? "bg-ink text-white" : "bg-panel"}`}
+          className={`group flex min-h-80 flex-1 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed p-6 text-center transition-colors duration-300 ${over ? "border-ink bg-ink text-white" : "border-line bg-panel hover:border-ink"}`}
         >
-          <Machine frame={frame} className="max-h-64 min-h-28 flex-1" />
-          <div>
-          <p className="text-4xl font-bold tracking-tighter md:text-6xl">{over ? "Let go to add" : "Drop files here"}</p>
-          <p className={`mt-3 text-base ${over ? "text-white/70" : "text-muted"}`}>PDF, TXT or Markdown. Up to 4 MB each, 20 per project.</p>
-          <label className="btn mt-5 inline-block cursor-pointer px-6 py-3 text-base focus-within:outline-2 focus-within:outline-offset-2">
+          <Sheets open={over} />
+          <p className="mt-1 text-3xl font-bold tracking-tighter md:text-4xl">{over ? "Let go to add them" : "Drop your files here"}</p>
+          <label className="btn cursor-pointer px-7 py-2.5 text-base focus-within:outline-2 focus-within:outline-offset-2">
             {busy || "Choose files"}
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.txt,.md"
-              disabled={!!busy}
-              onChange={(e) => {
-                upload(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-              className="sr-only"
-            />
+            {pick}
           </label>
-          <p aria-live="polite" className="mt-2 text-bad">
+          <p className={`text-xs ${over ? "text-white/70" : "text-muted"}`}>PDF, TXT or Markdown. Up to 4 MB each, 20 per project.</p>
+          {progress}
+          <p aria-live="polite" className="text-bad">
             {problem}
           </p>
-          </div>
         </div>
-        <div className="p-8 lg:w-80 lg:shrink-0 lg:border-l lg:border-line">
-          <h2 className="mb-3 font-bold">What happens next</h2>
-          <ol className="border-t border-ink">
-            {["The text is read from each file.", "It is cut into chunks. You choose the size.", "Each chunk is embedded and indexed.", "You can ask it questions."].map((step, i) => (
-              <li key={step} className="flex gap-3 border-b border-line py-3">
-                <span className="text-muted tabular-nums">{i + 1}</span>
-                {step}
-              </li>
-            ))}
-          </ol>
-        </div>
+        <ol aria-label="What happens next" className="relative grid shrink-0 grid-cols-2 gap-x-4 gap-y-3 border-t-2 border-line pt-3 md:grid-cols-4">
+          <span aria-hidden="true" className="travel absolute -top-[5px] size-2 -translate-x-1/2 rounded-full bg-ink" />
+          {[
+            ["Read", "Text is taken from each file"],
+            ["Cut", "Split into chunks you size"],
+            ["Index", "Each chunk is embedded"],
+            ["Ask", "Question your documents"],
+          ].map(([name, text]) => (
+            <li key={name}>
+              <p className="font-bold">{name}</p>
+              <p className="text-xs text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     );
 
@@ -140,39 +170,37 @@ export function Documents({ projectId }: { projectId: string }) {
     <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-hidden">
       <aside className="space-y-8 border-b border-line bg-panel p-6 md:w-80 md:shrink-0 md:overflow-auto md:border-r md:border-b-0">
         <section>
-          <h2 className="mb-2 font-semibold">Documents</h2>
-          <ul>
+          <h2 className="mb-2 font-bold">Documents</h2>
+          <label
+            {...drop}
+            className={`group block cursor-pointer rounded-xl border-2 border-dashed px-3 py-4 text-center transition-colors focus-within:border-ink ${over ? "border-ink bg-ink text-white" : "border-line bg-canvas hover:border-ink"}`}
+          >
+            <span className="block text-2xl leading-none transition-transform duration-300 group-hover:-translate-y-1">↑</span>
+            <span className="mt-1 block font-bold">{busy === "Reading files…" ? busy : "Add files"}</span>
+            <span className={`block text-xs ${over ? "text-white/70" : "text-muted"}`}>PDF, TXT or Markdown</span>
+            {pick}
+          </label>
+          <div className="mt-2">{progress}</div>
+          <ul className="mt-2 space-y-1">
             {docs.data.map((doc) => (
-              <li key={doc.id} className="flex justify-between gap-3 py-1">
-                <span className="truncate">{doc.filename}</span>
-                <button onClick={() => remove(`documents/${doc.id}`, doc.filename)} aria-label={`Delete ${doc.filename}`} className="link">
-                  Delete
+              <li key={doc.id} className="enter group flex items-center gap-3 rounded-lg border border-line bg-canvas p-2 transition-colors hover:border-ink">
+                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-ink text-[10px] font-bold text-white uppercase">
+                  {doc.filename.split(".").pop()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{doc.filename}</span>
+                  <span className="block text-xs text-muted tabular-nums">{doc.char_count.toLocaleString()} characters</span>
+                </span>
+                <button
+                  onClick={() => remove(`documents/${doc.id}`, doc.filename)}
+                  aria-label={`Delete ${doc.filename}`}
+                  className="px-2 text-lg leading-none text-muted transition-opacity hover:text-bad focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                >
+                  ×
                 </button>
               </li>
             ))}
           </ul>
-          <label
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              upload(Array.from(e.dataTransfer.files));
-            }}
-            className="btn-quiet mt-2 block cursor-pointer text-center focus-within:border-accent"
-          >
-            {busy === "Reading files…" ? busy : "Add files"}
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.txt,.md"
-              disabled={!!busy}
-              onChange={(e) => {
-                upload(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
-              className="sr-only"
-            />
-          </label>
-          <p className="mt-1 text-xs text-muted">PDF, TXT or Markdown. Drop them on the button too.</p>
         </section>
 
         {docs.data.length > 0 && (

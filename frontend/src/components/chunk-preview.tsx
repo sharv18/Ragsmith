@@ -64,7 +64,7 @@ export function ChunkPreview({
           {preview.chunks.map((chunk, i) => {
             const shared = i ? Math.max(0, preview.chunks[i - 1].end - chunk.start) : 0;
             return (
-              <li key={chunk.start} className="border-l-2 border-accent pl-4">
+              <li key={chunk.start} className="enter rounded-xl border border-line p-4 transition-colors hover:border-ink" style={{ animationDelay: `${Math.min(i, 12) * 50}ms` }}>
                 <p className="text-xs text-muted">
                   Chunk {i + 1}, {chunk.tokens} tokens
                 </p>

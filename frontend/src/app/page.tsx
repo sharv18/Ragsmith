@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Headline } from "@/components/headline";
 import { Logo } from "@/components/logo";
 import { Machine, useLoop } from "@/components/machine";
 import { LoadError, Loading } from "@/components/states";
@@ -43,15 +44,14 @@ export default function ProjectsPage() {
     <div className="flex min-h-full flex-col lg:h-full lg:flex-row">
       <section className="flex flex-col justify-between gap-8 bg-ink p-8 text-white lg:w-[46%] lg:overflow-auto lg:px-12">
         <Logo />
-        <h1 className="max-w-xl text-[clamp(2.75rem,min(10vh,5.6vw),5.5rem)] leading-[1.02] font-bold tracking-tighter text-balance">
-          Find where your RAG app fails.
-        </h1>
+        <Headline failing={frame === 3} />
         <ol className="max-w-lg">
           {FLOW.map(([name, text], i) => (
-            <li key={name} className={`enter flex gap-4 border-t px-2 py-2.5 transition-colors duration-500 ${i === active ? "border-white bg-white/10" : "border-white/20"}`} style={{ animationDelay: `${i * 70}ms` }}>
+            <li key={name} className={`enter relative flex gap-4 border-t px-2 py-2.5 transition-colors duration-500 ${i === active ? "border-white/20 bg-white/10" : "border-white/20"}`} style={{ animationDelay: `${i * 70}ms` }}>
               <span className="w-4 text-white/50 tabular-nums">{i + 1}</span>
               <span className="w-20 font-bold">{name}</span>
               <span className="flex-1 text-white/70">{text}</span>
+              {i === active && <span key={frame} className="fill absolute inset-x-0 -top-px h-0.5 bg-white" />}
             </li>
           ))}
         </ol>
@@ -80,7 +80,7 @@ export default function ProjectsPage() {
           ) : (
             <ul className="border-t border-ink">
               {projects.map((project) => (
-                <li key={project.id} className="border-b border-line">
+                <li key={project.id} className="enter border-b border-line">
                   <Row project={project} />
                 </li>
               ))}
