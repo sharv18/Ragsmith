@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { ChunkPreview } from "@/components/chunk-preview";
-import { Empty } from "@/components/empty";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Doc, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -15,6 +14,7 @@ export function Documents({ projectId }: { projectId: string }) {
   const [overlap, setOverlap] = useState(30);
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
+  const [over, setOver] = useState(false);
 
   const building = indexes.data?.some((i) => i.status === "building");
   const { reload } = indexes;
@@ -83,16 +83,23 @@ export function Documents({ projectId }: { projectId: string }) {
 
   if (docs.data.length === 0 && indexes.data.length === 0)
     return (
-      <div
-        className="flex min-h-0 flex-1 flex-col"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          upload(Array.from(e.dataTransfer.files));
-        }}
-      >
-        <Empty art="documents" title="Add your documents" text="Drop files here. They are read, cut into chunks and made searchable.">
-          <label className="btn cursor-pointer px-8 py-3 text-base">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            upload(Array.from(e.dataTransfer.files));
+          }}
+          className={`flex min-h-80 flex-1 flex-col justify-end p-8 transition-colors md:p-12 ${over ? "bg-ink text-white" : "bg-panel"}`}
+        >
+          <p className="text-5xl font-bold tracking-tighter md:text-7xl">{over ? "Let go to add" : "Drop files here"}</p>
+          <p className={`mt-3 text-base ${over ? "text-white/70" : "text-muted"}`}>PDF, TXT or Markdown. Up to 4 MB each, 20 per project.</p>
+          <label className="btn mt-6 cursor-pointer self-start px-6 py-3 text-base focus-within:outline-2 focus-within:outline-offset-2">
             {busy || "Choose files"}
             <input
               type="file"
@@ -106,11 +113,21 @@ export function Documents({ projectId }: { projectId: string }) {
               className="sr-only"
             />
           </label>
-          <p className="text-xs text-muted">PDF, TXT or Markdown, up to 4 MB each</p>
-          <p aria-live="polite" className="text-bad">
+          <p aria-live="polite" className="mt-2 text-bad">
             {problem}
           </p>
-        </Empty>
+        </div>
+        <div className="p-8 lg:w-80 lg:shrink-0 lg:border-l lg:border-line">
+          <h2 className="mb-3 font-bold">What happens next</h2>
+          <ol className="border-t border-ink">
+            {["The text is read from each file.", "It is cut into chunks. You choose the size.", "Each chunk is embedded and indexed.", "You can ask it questions."].map((step, i) => (
+              <li key={step} className="flex gap-3 border-b border-line py-3">
+                <span className="text-muted tabular-nums">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     );
 

@@ -1,14 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Art } from "@/components/art";
-import { Empty } from "@/components/empty";
 import { Investigation } from "@/components/investigation";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index, type Regression } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+
+const COLUMNS = [
+  ["question", "What a user would ask"],
+  ["expected_sources", "The file that holds the answer"],
+  ["expected_answer", "Optional. The right answer"],
+  ["expects_refusal", "true if the files cannot answer it"],
+  ["forbidden", "Optional. Text no answer may contain"],
+] as const;
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
 
@@ -77,18 +82,53 @@ export function Evaluate({
 
   if (!dataset && evals.data.length === 0)
     return (
-      <Empty art="test" title="Test your RAG" text="Import questions with the file that should answer each one. You will see which ones fail.">
-        <label className="btn cursor-pointer px-8 py-3 text-base">
-          {busy || "Import questions"}
-          <input type="file" accept=".json,.csv" disabled={!!busy} onChange={importFile} className="sr-only" />
-        </label>
-        <Link href="/how-it-works#questions" className="link text-xs">
-          See the file format
-        </Link>
+      <div className="min-h-0 flex-1 overflow-auto p-6 md:p-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-auto text-xl font-bold">Your question file</h2>
+          <a href={`data:text/csv;charset=utf-8,${COLUMNS.map(([name]) => name).join("%2C")}%0A`} download="questions.csv" className="btn-quiet">
+            Download template
+          </a>
+          <label className="btn cursor-pointer focus-within:outline-2 focus-within:outline-offset-2">
+            {busy || "Import questions"}
+            <input type="file" accept=".json,.csv" disabled={!!busy} onChange={importFile} className="sr-only" />
+          </label>
+        </div>
         <p aria-live="polite" className="text-bad">
           {problem}
         </p>
-      </Empty>
+        <div className="mt-4 overflow-x-auto border border-line">
+          <table className="w-full min-w-3xl border-collapse text-left">
+            <thead className="bg-ink text-white">
+              <tr>
+                <th className="w-10 px-3 py-2 font-medium" aria-label="Row" />
+                {COLUMNS.map(([name]) => (
+                  <th key={name} className="px-3 py-2 font-mono text-xs font-normal">
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="bg-panel align-top text-muted">
+                <td />
+                {COLUMNS.map(([name, meaning]) => (
+                  <td key={name} className="border-l border-line px-3 py-3">
+                    {meaning}
+                  </td>
+                ))}
+              </tr>
+              {[1, 2, 3, 4, 5, 6].map((row) => (
+                <tr key={row} aria-hidden="true" className="border-t border-line">
+                  <td className="px-3 py-3 text-xs text-muted tabular-nums">{row}</td>
+                  {COLUMNS.map(([name]) => (
+                    <td key={name} className="border-l border-line" />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     );
 
   return (
@@ -129,9 +169,7 @@ export function Evaluate({
               onChange={importFile}
             />
           </label>
-          <Link href="/how-it-works#questions" className="link block text-center text-xs">
-            File format
-          </Link>
+          <p className="text-center text-xs text-muted">CSV or JSON. The columns are listed on How it works.</p>
         </section>
 
         {dataset && (
@@ -225,9 +263,8 @@ export function Evaluate({
             scoring={!!scoring}
           />
         ) : (
-          <div className="enter pt-10 text-center">
-            <Art name="test" className="mx-auto h-24" />
-            <h2 className="mt-6 text-2xl font-semibold tracking-tight">Ready to test</h2>
+          <div className="enter">
+            <p className="text-4xl font-bold tracking-tighter">Ready to test</p>
             <p className="mt-2 text-base text-muted">
               {index ? "Press Run benchmark to see which questions fail." : "Build an index on the Documents page first."}
             </p>

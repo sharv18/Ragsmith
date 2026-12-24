@@ -57,9 +57,9 @@ const code = "mt-3 overflow-x-auto rounded-md bg-panel p-4 font-mono text-xs";
 
 export function HowItWorks() {
   return (
-    <div className="enter mx-auto max-w-2xl space-y-12 px-6 py-10">
+    <div className="enter max-w-2xl space-y-12 px-6 py-10 md:px-8">
       <div>
-        <h1 className="text-2xl font-semibold">How it works</h1>
+        <h1 className="text-3xl font-bold tracking-tight">How it works</h1>
         <p className="mt-2 text-base leading-relaxed text-muted">
           Ragsmith finds where a RAG app fails, suggests why and helps you fix it.
         </p>

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Art } from "@/components/art";
-import { Empty } from "@/components/empty";
 import { RunView } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { post, type Index, type Run, type RunPage } from "@/lib/api";
@@ -27,11 +25,21 @@ export function Ask({ projectId, go }: { projectId: string; go: () => void }) {
 
   if (!index && data?.total === 0)
     return (
-      <Empty art="ask" title="Ask your documents" text="Every answer comes with the passages it was built from. Build an index first.">
-        <button onClick={go} className="btn">
-          Go to Documents
-        </button>
-      </Empty>
+      <div className="flex min-h-0 flex-1 flex-col justify-between overflow-auto">
+        <div className="p-6 md:p-12">
+          <p className="max-w-xl text-4xl font-bold tracking-tighter text-balance md:text-5xl">Nothing to answer from yet.</p>
+          <p className="mt-3 text-base text-muted">Add documents and build an index, then ask here.</p>
+          <button onClick={go} className="btn mt-6 px-6 py-3 text-base">
+            Add documents
+          </button>
+        </div>
+        <div className="flex gap-2 border-t border-line p-4 md:px-12 md:py-5">
+          <input disabled aria-label="Question" placeholder="Build an index to ask a question" className="field bg-panel py-3 text-base" />
+          <button disabled className="btn shrink-0 px-6">
+            Ask
+          </button>
+        </div>
+      </div>
     );
 
   return (
@@ -69,13 +77,7 @@ export function Ask({ projectId, go }: { projectId: string; go: () => void }) {
       </aside>
       <div className="min-w-0 flex-1 p-6 md:overflow-auto md:p-10">
         <div className="mx-auto max-w-3xl space-y-8">
-          {index && !selected && (
-            <div className="enter pt-6 text-center md:pt-16">
-              <Art name="ask" className="mx-auto h-24" />
-              <h2 className="mt-6 text-2xl font-semibold tracking-tight">Ask your documents</h2>
-              <p className="mt-2 text-base text-muted">Every answer comes with the passages it was built from.</p>
-            </div>
-          )}
+          {index && !selected && <p className="enter pt-4 text-4xl font-bold tracking-tighter md:text-5xl">What do you want to know?</p>}
           {!index ? (
             <p className="text-muted">Build an index first.</p>
           ) : (

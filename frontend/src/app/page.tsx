@@ -2,22 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Art, type ArtName } from "@/components/art";
+import { Logo } from "@/components/logo";
 import { LoadError, Loading } from "@/components/states";
 import { post, type Project } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useProgress } from "@/lib/use-progress";
 
-const FLOW: { art: ArtName; name: string; text: string }[] = [
-  { art: "documents", name: "Build", text: "Turn your files into a RAG" },
-  { art: "ask", name: "Ask", text: "See answers with their sources" },
-  { art: "test", name: "Test", text: "Find the questions that fail" },
-  { art: "improve", name: "Improve", text: "Try better settings safely" },
+const FLOW = [
+  ["Build", "Turn your files into a RAG."],
+  ["Ask", "See the passages behind every answer."],
+  ["Test", "Find the questions that fail."],
+  ["Improve", "Try other settings without touching yours."],
 ];
 
 export default function ProjectsPage() {
   const { data: projects, error, reload } = useApi<Project[]>("/projects");
-  const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -28,7 +27,7 @@ export default function ProjectsPage() {
     setProblem("");
     try {
       await post("/projects", Object.fromEntries(new FormData(form)));
-      setAdding(false);
+      form.reset();
       reload();
     } catch (e) {
       setProblem((e as Error).message);
@@ -38,95 +37,79 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-panel">
-      <div className="bg-ink px-6 pt-10 pb-12 text-white">
-        <div className="mx-auto max-w-4xl">
-          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight">Find where your RAG app fails.</h1>
-          <p className="mt-3 max-w-xl text-base text-white/70">
-            Build a RAG from your documents, test it with real questions and see why answers go wrong.
-          </p>
-          <ol className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {FLOW.map((step, i) => (
-              <li key={step.name} className="enter rounded-xl border border-white/15 p-4" style={{ animationDelay: `${i * 90}ms` }}>
-                <Art name={step.art} className="h-16" />
-                <p className="mt-3 text-base font-semibold">{step.name}</p>
-                <p className="text-white/60">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
-        <h2 className="mb-4 text-lg font-semibold">Your projects</h2>
-        {error ? (
-          <LoadError message={error} retry={reload} />
-        ) : !projects ? (
-          <Loading what="projects" />
-        ) : (
-          <ul className="grid gap-4 md:grid-cols-3">
-            {projects.map((project) => (
-              <li key={project.id}>
-                <ProjectCard project={project} />
-              </li>
-            ))}
-            <li>
-              {adding ? (
-                <form onSubmit={create} className="enter h-full space-y-3 rounded-xl border border-line bg-canvas p-5">
-                  <input name="name" required autoFocus maxLength={120} aria-label="Project name" placeholder="Project name" className="field" />
-                  <div className="flex gap-2">
-                    <button disabled={saving} className="btn">
-                      {saving ? "Creating…" : "Create"}
-                    </button>
-                    <button type="button" onClick={() => setAdding(false)} className="btn-quiet">
-                      Cancel
-                    </button>
-                  </div>
-                  <p aria-live="polite" className="text-bad">
-                    {problem}
-                  </p>
-                </form>
-              ) : (
-                <button
-                  onClick={() => setAdding(true)}
-                  className="flex h-full min-h-36 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-line font-semibold transition-colors hover:border-accent hover:bg-canvas"
-                >
-                  <span aria-hidden="true" className="text-3xl font-normal">
-                    +
-                  </span>
-                  New project
-                </button>
-              )}
+    <div className="flex min-h-full flex-col lg:flex-row">
+      <section className="flex flex-col justify-between gap-12 bg-ink p-8 text-white md:p-12 lg:w-[46%]">
+        <Logo />
+        <h1 className="max-w-lg text-5xl leading-[1.02] font-bold tracking-tighter text-balance md:text-7xl">
+          Find where your RAG app fails.
+        </h1>
+        <ol className="max-w-lg">
+          {FLOW.map(([name, text], i) => (
+            <li key={name} className="enter flex gap-4 border-t border-white/20 py-3" style={{ animationDelay: `${i * 70}ms` }}>
+              <span className="w-4 text-white/50 tabular-nums">{i + 1}</span>
+              <span className="w-20 font-bold">{name}</span>
+              <span className="flex-1 text-white/70">{text}</span>
             </li>
-          </ul>
-        )}
+          ))}
+        </ol>
+      </section>
 
-        <Link href="/how-it-works" className="link mt-10 inline-block">
+      <section className="flex flex-1 flex-col p-8 md:p-12">
+        <h2 className="text-3xl font-bold tracking-tight">Projects</h2>
+
+        <form onSubmit={create} className="mt-6 flex max-w-xl gap-2">
+          <input name="name" required maxLength={120} aria-label="New project name" placeholder="Name a new project" className="field py-3 text-base" />
+          <button disabled={saving} className="btn shrink-0 px-6">
+            {saving ? "Creating…" : "Create"}
+          </button>
+        </form>
+        <p aria-live="polite" className="mt-1 text-bad">
+          {problem}
+        </p>
+
+        <div className="mt-6 max-w-xl">
+          {error ? (
+            <LoadError message={error} retry={reload} />
+          ) : !projects ? (
+            <Loading what="projects" />
+          ) : projects.length === 0 ? (
+            <p className="text-muted">Name a project above to begin.</p>
+          ) : (
+            <ul className="border-t border-ink">
+              {projects.map((project) => (
+                <li key={project.id} className="border-b border-line">
+                  <Row project={project} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <Link href="/how-it-works" className="link mt-auto self-start pt-10">
           How it works
         </Link>
-      </div>
+      </section>
     </div>
   );
 }
 
-function ProjectCard({ project }: { project: Project }) {
+function Row({ project }: { project: Project }) {
   const steps = useProgress(project.id);
   const next = steps?.find((s) => !s.done);
 
   return (
-    <Link
-      href={`/projects/${project.id}`}
-      className="flex h-full min-h-36 flex-col rounded-xl border border-line bg-canvas p-5 transition hover:-translate-y-0.5 hover:border-accent"
-    >
-      <span className="truncate text-lg font-semibold">{project.name}</span>
-      <span className="text-xs text-muted">Created {new Date(project.created_at).toLocaleDateString()}</span>
-      <span className="mt-auto pt-4">
-        <span className="flex gap-1" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${steps?.[i].done ? "bg-accent" : "bg-line"}`} />
-          ))}
-        </span>
-        <span className="mt-2 block text-muted">{!steps ? "…" : next ? `Next: ${next.label.toLowerCase()}` : "Tested"}</span>
+    <Link href={`/projects/${project.id}`} className="group flex items-center gap-4 py-4 transition-colors hover:bg-panel">
+      <span className="min-w-0 flex-1 px-2">
+        <span className="block truncate text-xl font-bold tracking-tight">{project.name}</span>
+        <span className="text-muted">{!steps ? "…" : next ? `Next: ${next.label.toLowerCase()}` : "Tested"}</span>
+      </span>
+      <span className="flex gap-1" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className={`h-7 w-1.5 ${steps?.[i].done ? "bg-ink" : "bg-line"}`} />
+        ))}
+      </span>
+      <span aria-hidden="true" className="pr-3 text-xl transition-transform group-hover:translate-x-1">
+        ›
       </span>
     </Link>
   );

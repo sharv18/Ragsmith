@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Art } from "@/components/art";
 import { LoadError, Loading } from "@/components/states";
 import { api, type ApiKey } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -47,21 +46,28 @@ export function Connect({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-panel p-6 md:p-10">
-    <div className="enter mx-auto max-w-3xl space-y-4 rounded-xl border border-line bg-canvas p-6 md:p-8">
-      <div className="flex flex-wrap items-center gap-5">
-        <Art name="connect" className="h-16" />
-        <div className="min-w-48 flex-1">
-          <h2 className="text-2xl font-semibold tracking-tight">Connect your app</h2>
-          <p className="text-muted">Already have a RAG app? Create a key, then send each answer to Ragsmith with the Python SDK.</p>
-        </div>
-      </div>
-      <pre className="overflow-x-auto rounded-md bg-panel p-4 font-mono text-xs">
-        {`import ragsmith
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
+      <div className="order-2 bg-ink p-6 text-white md:p-8 xl:w-1/2 xl:overflow-auto">
+        <h2 className="mb-4 font-bold">Python SDK</h2>
+        <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-white/85">
+          {`import ragsmith
 
 client = ragsmith.Client(api_key)
-client.log_run(question, answer, [{"content": text, "source": name, "score": score}])`}
-      </pre>
+
+# Record one answer
+client.log_run(question, answer,
+    [{"content": text, "source": name, "score": score}])
+
+# Run a whole question set
+def rag(question):
+    return {"answer": ..., "chunks": [...]}
+
+client.evaluate("name of your question set", rag)`}
+        </pre>
+      </div>
+      <div className="order-1 space-y-4 p-6 md:p-8 xl:w-1/2 xl:overflow-auto">
+        <h2 className="text-xl font-bold">API keys</h2>
+        <p className="text-muted">Your app uses a key to send its answers here. A key is shown only once.</p>
       <form onSubmit={create} className="flex items-end gap-2">
         <label className="flex-1">
           <span className="mb-1 block text-muted">Key name</span>
@@ -127,7 +133,7 @@ client.log_run(question, answer, [{"content": text, "source": name, "score": sco
           </tbody>
         </table>
       )}
-    </div>
+      </div>
     </div>
   );
 }

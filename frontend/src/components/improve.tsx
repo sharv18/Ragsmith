@@ -1,10 +1,14 @@
-"use client";
-
-import { Empty } from "@/components/empty";
 import { Optimize } from "@/components/optimize";
 import { LoadError, Loading } from "@/components/states";
 import type { EvalSummary } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+
+const TRIED = [
+  ["Chunks retrieved", "A few more, or one fewer"],
+  ["Retrieval method", "Most similar, similar but varied, or meaning and keywords"],
+  ["Chunk size", "Half or double"],
+  ["Overlap", "None, or a quarter of the chunk size"],
+];
 
 export function Improve({
   projectId,
@@ -25,16 +29,28 @@ export function Improve({
 
   if (!current)
     return (
-      <Empty art="improve" title="Improve your results" text="Settings are changed one at a time and tried on your questions. Run a test first.">
-        <button onClick={go} className="btn">
-          Go to Test
-        </button>
-      </Empty>
+      <div className="min-h-0 flex-1 overflow-auto p-6 md:p-8">
+        <div className="max-w-3xl">
+          <h2 className="text-xl font-bold">What gets tried</h2>
+          <dl className="mt-4 border-t border-ink">
+            {TRIED.map(([setting, change]) => (
+              <div key={setting} className="gap-6 border-b border-line py-4 sm:flex">
+                <dt className="font-bold sm:w-48 sm:shrink-0">{setting}</dt>
+                <dd className="text-muted">{change}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6">Changes are compared on your test questions, so run a test first.</p>
+          <button onClick={go} className="btn mt-3">
+            Go to Test
+          </button>
+        </div>
+      </div>
     );
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-panel p-6 md:p-10">
-      <div className="enter mx-auto max-w-3xl space-y-6">
+    <div className="min-h-0 flex-1 overflow-auto p-6 md:p-8">
+      <div className="max-w-3xl space-y-6">
         <label className="flex flex-wrap items-center gap-2 text-muted">
           Improve on
           <select value={current.id} onChange={(e) => setSelected(e.target.value)} className="field w-auto max-w-full">
