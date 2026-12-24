@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Investigation } from "@/components/investigation";
+import { Optimize } from "@/components/optimize";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
 import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index } from "@/lib/api";
@@ -285,6 +286,8 @@ function Report({
         )}
         {current.error && <p className="text-bad">{current.error}</p>}
       </div>
+
+      <Optimize base={base} evalId={current.id} />
 
       {run.error ? (
         <LoadError message={run.error} retry={run.reload} />

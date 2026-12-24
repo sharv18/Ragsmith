@@ -6,8 +6,16 @@ from sqlalchemy.orm import Session
 from app.api.runs import ingest_project
 from app.core.errors import AppError
 from app.db.session import get_db
-from app.schemas.evaluation import DatasetOut, EvalOut, EvalSummary, IndexEvalIn, SubmittedEval
-from app.services import diagnosis, evaluation
+from app.schemas.evaluation import (
+    DatasetOut,
+    EvalOut,
+    EvalSummary,
+    IndexEvalIn,
+    OptimizationOut,
+    OptimizeIn,
+    SubmittedEval,
+)
+from app.services import diagnosis, evaluation, optimization
 
 router = APIRouter(prefix="/api/v1")
 
@@ -77,6 +85,26 @@ def diagnose(
     db: Session = Depends(get_db),
 ):
     return diagnosis.diagnose(db, project_id, eval_id, str(case_id))
+
+
+@router.get("/projects/{project_id}/evaluations/{eval_id}/optimization", response_model=OptimizationOut | None)
+def get_optimization(project_id: uuid.UUID, eval_id: uuid.UUID, db: Session = Depends(get_db)):
+    return optimization.latest(db, project_id, eval_id)
+
+
+@router.post(
+    "/projects/{project_id}/evaluations/{eval_id}/optimization", response_model=OptimizationOut, status_code=202
+)
+def start_optimization(
+    project_id: uuid.UUID,
+    eval_id: uuid.UUID,
+    data: OptimizeIn,
+    tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    record = optimization.start(db, project_id, eval_id, data.budget)
+    tasks.add_task(optimization.run, db.get_bind(), record.id)
+    return record
 
 
 @router.get("/ingest/datasets/{name}", response_model=DatasetOut)

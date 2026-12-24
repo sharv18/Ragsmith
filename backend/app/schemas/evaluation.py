@@ -79,3 +79,17 @@ class EvalSummary(BaseModel):
 
 class EvalOut(EvalSummary):
     results: list[dict[str, Any]]
+
+
+class OptimizeIn(Strict):
+    budget: int = Field(default=8, ge=1, le=20)
+
+
+class OptimizationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    budget: int
+    experiments: list[dict[str, Any]]
+    best: int
+    status: str
+    stop_reason: str | None

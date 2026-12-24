@@ -177,3 +177,18 @@ class Diagnosis(Base):
     case_id: Mapped[str] = mapped_column(String(36))
     report: Mapped[dict] = mapped_column(JsonB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Optimization(Base):
+    __tablename__ = "optimizations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = _project_fk()
+    eval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("eval_runs.id", ondelete="CASCADE"), index=True)
+    budget: Mapped[int] = mapped_column(Integer)
+    start: Mapped[dict] = mapped_column(JsonB)
+    experiments: Mapped[list[dict]] = mapped_column(JsonB, default=list)
+    best: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="running")
+    stop_reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

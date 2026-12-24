@@ -127,3 +127,19 @@ export type Diagnosis = {
   index_available: boolean;
   model: string;
 };
+
+export type Settings = { chunk_size: number; chunk_overlap: number; top_k: number; method: string };
+export type Experiment = {
+  change: string;
+  config: Settings;
+  improved: boolean;
+  error: string | null;
+  summary: (EvalSummary["summary"] & { context_tokens: number }) | null;
+};
+export type Optimization = {
+  budget: number;
+  experiments: Experiment[];
+  best: number;
+  status: "running" | "done" | "failed";
+  stop_reason: string | null;
+};
