@@ -7,7 +7,7 @@ from app.api.runs import ingest_project
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.schemas.evaluation import DatasetOut, EvalOut, EvalSummary, IndexEvalIn, SubmittedEval
-from app.services import evaluation
+from app.services import diagnosis, evaluation
 
 router = APIRouter(prefix="/api/v1")
 
@@ -61,6 +61,22 @@ def score_answers(
     run = evaluation.start_judging(db, project_id, eval_id)
     tasks.add_task(evaluation.judge_run, db.get_bind(), run.id)
     return run
+
+
+@router.get("/projects/{project_id}/evaluations/{eval_id}/diagnoses")
+def list_diagnoses(project_id: uuid.UUID, eval_id: uuid.UUID, db: Session = Depends(get_db)):
+    return diagnosis.list_diagnoses(db, project_id, eval_id)
+
+
+@router.post("/projects/{project_id}/evaluations/{eval_id}/diagnoses/{case_id}", status_code=201)
+def diagnose(
+    project_id: uuid.UUID,
+    eval_id: uuid.UUID,
+    case_id: uuid.UUID,
+    x_requested_with: str = Header(),
+    db: Session = Depends(get_db),
+):
+    return diagnosis.diagnose(db, project_id, eval_id, str(case_id))
 
 
 @router.get("/ingest/datasets/{name}", response_model=DatasetOut)

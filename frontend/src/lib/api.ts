@@ -115,3 +115,15 @@ export type EvalResult = {
   judge_errors?: string[];
 };
 export type Eval = EvalSummary & { results: EvalResult[] };
+
+export type Diagnosis = {
+  case_id: string;
+  failure_type: "retrieval" | "generation" | "both";
+  evidence: { id: string; kind: string; text: string }[];
+  hypotheses: { cause: string; explanation: string; evidence: string[]; experiment: string }[];
+  rejected: number;
+  steps: string[];
+  tokens: number;
+  index_available: boolean;
+  model: string;
+};

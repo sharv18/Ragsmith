@@ -163,5 +163,17 @@ class EvalRun(Base):
     source: Mapped[str] = mapped_column(String(10), default="index", server_default="index")
     status: Mapped[str] = mapped_column(String(10), default="done", server_default="done")
     judged: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    config: Mapped[dict | None] = mapped_column(JsonB)
     error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Diagnosis(Base):
+    __tablename__ = "diagnoses"
+    __table_args__ = (UniqueConstraint("eval_id", "case_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    eval_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("eval_runs.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[str] = mapped_column(String(36))
+    report: Mapped[dict] = mapped_column(JsonB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

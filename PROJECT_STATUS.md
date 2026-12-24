@@ -1,7 +1,7 @@
 # RAGSMITH status
 
 ## Current phase
-Phase 4 (evaluation): complete, step 2 not committed. Phase 5 (diagnosis) not yet planned.
+Phase 5 (LangGraph diagnosis): built and verified, not committed. Phase 6 (optimization) not yet planned.
 
 ## Done
 - FastAPI `/api/v1`: health, list/create projects, one error format, request IDs, secret redaction.
@@ -14,6 +14,8 @@ Phase 4 (evaluation): complete, step 2 not committed. Phase 5 (diagnosis) not ye
 - Evaluate tab: JSON/CSV question sets, retrieval-only benchmark on an index, `Client.evaluate()` for connected apps, run comparison, hit rate / source recall / precision / latency (migration `0004`). Sample set: `examples/sample_rag/benchmark.json`.
 - "Score answers": RAGAS faithfulness, answer relevancy and correctness via the configured provider, background progress, resumable, cached (migration `0005`). Failure thresholds 0.7 / 0.5 / 0.5.
 - RAG Builder: upload PDF/TXT/MD, chunk preview, local embeddings (`bge-small-en-v1.5`, `backend/.models`), immutable indexes, similarity/MMR retrieval, Groq answers saved as query runs (migration `0003`).
+
+- Failed questions have an Investigate button: LangGraph graph (`backend/app/workflows/diagnosis.py`) with code-collected evidence, 3 read-only tools for retrieval failures, structured hypotheses and a citation check with one retry (migration `0006`).
 
 ## Decisions
 - Modular monolith; local PostgreSQL; Python 3.12 via `uv`.
@@ -31,8 +33,9 @@ Phase 4 (evaluation): complete, step 2 not committed. Phase 5 (diagnosis) not ye
 5. Tests: `uv run pytest` in `backend`; `npm run lint` and `npm run build` in `frontend`.
 
 ## Known limitations
-- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0005` applied. Unit tests use SQLite.
+- PostgreSQL 17 runs locally (port 5432); migrations `0001`-`0006` applied. Unit tests use SQLite.
 - `.env` values override environment variables.
+- Diagnosis has no checkpointing or human-approval interrupts yet, and runs inside the request. LangSmith is not wired to `.env`.
 - No authentication: local use only.
 - Judged scores are model judgements, can vary or be wrong, and use provider rate limit. NVIDIA judging is untested.
 - Vectors are stored as arrays and searched in Python (fine up to 5,000 chunks; no pgvector).
@@ -43,7 +46,7 @@ Phase 4 (evaluation): complete, step 2 not committed. Phase 5 (diagnosis) not ye
 - NVIDIA calls have no timeout or retry settings yet.
 
 ## Next
-Plan Phase 5 (LangGraph diagnosis).
+Plan Phase 6 (run experiments and compare on the same benchmark).
 
 ## Roadmap (restructured 2026-12-24)
 1. Foundation (done)

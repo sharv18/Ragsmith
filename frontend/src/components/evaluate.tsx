@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Investigation } from "@/components/investigation";
 import { Sources } from "@/components/run-view";
 import { LoadError, Loading } from "@/components/states";
-import { api, post, type Dataset, type Eval, type EvalSummary, type Index } from "@/lib/api";
+import { api, post, type Dataset, type Diagnosis, type Eval, type EvalSummary, type Index } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`);
@@ -196,6 +197,7 @@ function Report({
   const [otherId, setOtherId] = useState("");
   const run = useApi<Eval>(`${base}/evaluations/${current.id}`);
   const { reload } = run;
+  const diagnoses = useApi<Diagnosis[]>(`${base}/evaluations/${current.id}/diagnoses`);
   useEffect(() => {
     reload();
   }, [current.judged, current.status, reload]);
@@ -320,6 +322,12 @@ function Report({
                       {e}
                     </p>
                   ))}
+                  {r.reasons.length > 0 && diagnoses.data && (
+                    <Investigation
+                      path={`${base}/evaluations/${current.id}/diagnoses/${r.case_id}`}
+                      saved={diagnoses.data.find((d) => d.case_id === r.case_id)}
+                    />
+                  )}
                   <Sources chunks={r.chunks} />
                 </div>
               </details>

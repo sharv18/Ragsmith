@@ -107,7 +107,7 @@ def _result(case: TestCase, chunks: list[dict], answer=None, latency_ms=None, er
 
 
 def _save(
-    db: Session, project_id: uuid.UUID, dataset: Dataset, label: str, results: list[dict], source: str
+    db: Session, project_id: uuid.UUID, dataset: Dataset, label: str, results: list[dict], source: str, config: dict | None = None
 ) -> EvalRun:
     run = EvalRun(
         project_id=project_id,
@@ -115,6 +115,7 @@ def _save(
         label=label,
         results=results,
         source=source,
+        config=config,
         summary=metrics.summarize(results),
     )
     db.add(run)
@@ -141,7 +142,7 @@ def evaluate_index(db: Session, project_id: uuid.UUID, data: IndexEvalIn) -> Eva
         chunks = [{"source": rows[i].source, "content": rows[i].content, "score": s} for i, s in hits]
         results.append(_result(case, chunks, latency_ms=latency))
     method = "varied" if data.method == "mmr" else "similar"
-    return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results, "index")
+    return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results, "index", data.model_dump(mode="json"))
 
 
 def evaluate_submitted(db: Session, project_id: uuid.UUID, data: SubmittedEval) -> EvalRun:
