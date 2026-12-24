@@ -5,6 +5,8 @@ TOLERANCE = {
     "hit_rate": 0.02,
     "recall": 0.02,
     "precision": 0.02,
+    "refusal_rate": 0.02,
+    "resisted_rate": 0.02,
     "faithfulness": 0.05,
     "relevancy": 0.05,
     "correctness": 0.05,
@@ -20,12 +22,25 @@ def compare(baseline, current) -> dict:
 
     both_judged = bool(baseline.judged and current.judged)
 
-    def failed(result: dict) -> bool:
-        return any(both_judged or not r.startswith("Generation") for r in result["reasons"])
+    def failed(result: dict, answered: bool) -> bool:
+        # Answer reasons only count when both runs have an answer to check.
+        return any(
+            (both_judged or not r.startswith("Generation")) and (answered or not r.startswith("Answer:"))
+            for r in result["reasons"]
+        )
 
-    before = {r["question"]: failed(r) for r in baseline.results}
-    newly_failing = [r["question"] for r in current.results if failed(r) and before.get(r["question"]) is False]
-    fixed = [r["question"] for r in current.results if not failed(r) and before.get(r["question"]) is True]
+    old = {r["question"]: r for r in baseline.results}
+    newly_failing, fixed = [], []
+    for result in current.results:
+        previous = old.get(result["question"])
+        if previous is None:
+            continue
+        answered = bool(previous.get("answer") and result.get("answer"))
+        was, now = failed(previous, answered), failed(result, answered)
+        if now and not was:
+            newly_failing.append(result["question"])
+        elif was and not now:
+            fixed.append(result["question"])
     return {
         "baseline_id": str(baseline.id),
         "baseline_label": baseline.label,

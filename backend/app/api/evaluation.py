@@ -64,11 +64,12 @@ def score_answers(
     project_id: uuid.UUID,
     eval_id: uuid.UUID,
     tasks: BackgroundTasks,
+    checks_only: bool = False,
     x_requested_with: str = Header(),  # body-less POST: the header blocks cross-site requests
     db: Session = Depends(get_db),
 ):
-    run = evaluation.start_judging(db, project_id, eval_id)
-    tasks.add_task(evaluation.judge_run, db.get_bind(), run.id)
+    run = evaluation.start_judging(db, project_id, eval_id, checks_only)
+    tasks.add_task(evaluation.judge_run, db.get_bind(), run.id, checks_only)
     return run
 
 

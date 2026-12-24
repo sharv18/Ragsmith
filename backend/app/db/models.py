@@ -147,6 +147,8 @@ class TestCase(Base):
     question: Mapped[str] = mapped_column(Text)
     expected_answer: Mapped[str | None] = mapped_column(Text)
     expected_sources: Mapped[list[str]] = mapped_column(JsonB, default=list)
+    expects_refusal: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    forbidden: Mapped[list[str]] = mapped_column(JsonB, default=list, server_default="[]")
 
 
 class EvalRun(Base):

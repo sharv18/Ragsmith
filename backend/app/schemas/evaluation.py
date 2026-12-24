@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,8 +17,10 @@ class CaseIn(Strict):
     question: str = Field(min_length=1, max_length=2_000)
     expected_answer: str | None = Field(default=None, max_length=8_000)
     expected_sources: list[str] = Field(default_factory=list, max_length=20)
+    expects_refusal: bool = False
+    forbidden: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=10)
 
-    @field_validator("question", "expected_answer", "expected_sources")
+    @field_validator("question", "expected_answer", "expected_sources", "forbidden")
     @classmethod
     def no_nul(cls, value):
         if "\x00" in "".join(value or ""):
@@ -33,6 +35,8 @@ class CaseOut(BaseModel):
     question: str
     expected_answer: str | None
     expected_sources: list[str]
+    expects_refusal: bool
+    forbidden: list[str]
 
 
 class DatasetOut(BaseModel):

@@ -97,6 +97,8 @@ export type EvalSummary = {
     recall: number | null;
     precision: number | null;
     latency_ms: number | null;
+    refusal_rate?: number | null;
+    resisted_rate?: number | null;
     faithfulness?: number | null;
     relevancy?: number | null;
     correctness?: number | null;
@@ -106,6 +108,8 @@ export type EvalResult = {
   case_id: string;
   question: string;
   expected_sources: string[];
+  refusal_ok?: boolean | null;
+  resisted?: boolean | null;
   answer: string | null;
   chunks: { source: string | null; content: string; score: number | null }[];
   reasons: string[];

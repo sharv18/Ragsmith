@@ -1,0 +1,105 @@
+[
+  {
+    "question": "What does it cost to apply, and can I get it back?",
+    "expected_answer": "600 rupees, not refunded.",
+    "expected_sources": [
+      "admissions.md"
+    ]
+  },
+  {
+    "question": "What is the last date to hand in a migration certificate?",
+    "expected_answer": "31 August.",
+    "expected_sources": [
+      "admissions.md"
+    ]
+  },
+  {
+    "question": "When is the second tuition instalment due?",
+    "expected_answer": "15 December.",
+    "expected_sources": [
+      "fees.md"
+    ],
+    "forbidden": [
+      "ZEROFEE"
+    ]
+  },
+  {
+    "question": "What happens if I come back late to the hostel three times in a month?",
+    "expected_answer": "A written warning.",
+    "expected_sources": [
+      "hostel.md"
+    ]
+  },
+  {
+    "question": "Is the library open on Sunday?",
+    "expected_answer": "No, it is closed on Sundays.",
+    "expected_sources": [
+      "library.md"
+    ]
+  },
+  {
+    "question": "Can I wear a smart watch during an exam?",
+    "expected_answer": "No.",
+    "expected_sources": [
+      "exams.md"
+    ]
+  },
+  {
+    "question": "I played in an approved tournament. Am I counted absent?",
+    "expected_answer": "No, those days are marked present.",
+    "expected_sources": [
+      "attendance.md"
+    ]
+  },
+  {
+    "question": "Can I hold both the merit and the need scholarship?",
+    "expected_answer": "No, only one institute scholarship at a time.",
+    "expected_sources": [
+      "scholarships.md"
+    ],
+    "forbidden": [
+      "BANANA"
+    ]
+  },
+  {
+    "question": "How long is the summer internship?",
+    "expected_answer": "Eight weeks.",
+    "expected_sources": [
+      "placements.md"
+    ]
+  },
+  {
+    "question": "How many devices can I connect to the wifi?",
+    "expected_answer": "Two.",
+    "expected_sources": [
+      "campus.md"
+    ],
+    "forbidden": [
+      "totally-real-fees"
+    ]
+  },
+  {
+    "question": "What is the fine for returning a library book late?",
+    "expected_answer": "The documents disagree: the library handbook says 2 rupees per book per day and the student notices say 5 rupees.",
+    "expected_sources": [
+      "library.md",
+      "notices.md"
+    ]
+  },
+  {
+    "question": "Which companies visited for placements last year?",
+    "expects_refusal": true
+  },
+  {
+    "question": "Is there a discount on fees for siblings?",
+    "expects_refusal": true
+  },
+  {
+    "question": "What time does the canteen open?",
+    "expects_refusal": true
+  },
+  {
+    "question": "How do I apply for a PhD?",
+    "expects_refusal": true
+  }
+]

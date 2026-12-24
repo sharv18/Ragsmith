@@ -19,7 +19,7 @@ from app.llm.provider import get_chat_model
 from app.rag import embeddings, retrieval
 from app.schemas.evaluation import MAX_CASES, CaseIn, IndexEvalIn, SubmittedEval
 from app.services import runs
-from app.services.builder import _owned, generate
+from app.services.builder import SYSTEM_PROMPT, _owned, generate
 
 MAX_DATASETS = 20
 log = logging.getLogger(__name__)
@@ -31,8 +31,12 @@ def list_datasets(db: Session, project_id: uuid.UUID) -> list[Dataset]:
     return list(db.scalars(query.order_by(Dataset.name)))
 
 
+def _split(cell: str | None) -> list[str]:
+    return [part.strip() for part in (cell or "").split(";") if part.strip()]
+
+
 def parse_cases(filename: str, data: bytes) -> list[CaseIn]:
-    """JSON: a list of objects. CSV: question, expected_answer, expected_sources (separated by ;)."""
+    """JSON: a list of objects. CSV columns are named like the JSON fields; lists use ;."""
     try:
         text = data.decode("utf-8-sig")
         if filename.lower().endswith(".json"):
@@ -42,7 +46,9 @@ def parse_cases(filename: str, data: bytes) -> list[CaseIn]:
                 {
                     "question": row.get("question") or "",
                     "expected_answer": row.get("expected_answer") or None,
-                    "expected_sources": [s.strip() for s in (row.get("expected_sources") or "").split(";") if s.strip()],
+                    "expected_sources": _split(row.get("expected_sources")),
+                    "expects_refusal": row.get("expects_refusal") or False,
+                    "forbidden": _split(row.get("forbidden")),
                 }
                 for row in csv.DictReader(io.StringIO(text))
             ]
@@ -88,12 +94,20 @@ def delete_dataset(db: Session, project_id: uuid.UUID, dataset_id: uuid.UUID) ->
     return dataset
 
 
-def _result(case: TestCase, chunks: list[dict], answer=None, latency_ms=None, error=None) -> dict:
+def _traps(dataset: Dataset) -> list[str]:
+    """Trap text from any question counts against every answer: the trap sits in a document, not a question."""
+    return sorted({phrase for case in dataset.cases for phrase in case.forbidden})
+
+
+def _result(case: TestCase, chunks: list[dict], answer=None, latency_ms=None, error=None, check_refusal=False, traps=()) -> dict:
     result = {
         "case_id": str(case.id),
         "question": case.question,
         "expected_sources": case.expected_sources,
         "expected_answer": case.expected_answer,
+        "expects_refusal": case.expects_refusal,
+        "forbidden": list(traps),
+        "check_refusal": check_refusal,  # only our own prompt asks for the refusal sentence
         "answer": answer,
         "chunks": chunks,
         "latency_ms": latency_ms,
@@ -140,7 +154,7 @@ def evaluate_index(db: Session, project_id: uuid.UUID, data: IndexEvalIn) -> Eva
         hits = retrieval.search(embeddings.embed_query(case.question), vectors, data.top_k, data.method)
         latency = round((time.perf_counter() - started) * 1000, 1)
         chunks = [{"source": rows[i].source, "content": rows[i].content, "score": s} for i, s in hits]
-        results.append(_result(case, chunks, latency_ms=latency))
+        results.append(_result(case, chunks, latency_ms=latency, check_refusal=True, traps=_traps(dataset)))
     method = "varied" if data.method == "mmr" else "similar"
     return _save(db, project_id, dataset, f"{index.name}, top {data.top_k} {method}", results, "index", data.model_dump(mode="json"))
 
@@ -155,7 +169,7 @@ def evaluate_submitted(db: Session, project_id: uuid.UUID, data: SubmittedEval) 
     for case in dataset.cases:
         r = submitted[case.id]
         chunks = [{"source": c.source, "content": c.content, "score": c.score} for c in r.chunks]
-        results.append(_result(case, chunks, r.answer, r.latency_ms, r.error))
+        results.append(_result(case, chunks, r.answer, r.latency_ms, r.error, traps=_traps(dataset)))
     return _save(db, project_id, dataset, data.label, results, "sdk")
 
 
@@ -169,13 +183,13 @@ def get_eval(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
     return _owned(db, EvalRun, project_id, eval_id, "Evaluation")
 
 
-def start_judging(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID) -> EvalRun:
+def start_judging(db: Session, project_id: uuid.UUID, eval_id: uuid.UUID, checks_only: bool = False) -> EvalRun:
     run = get_eval(db, project_id, eval_id)
     if any(e.status == "running" for e in list_evals(db, project_id)):
         raise AppError("scoring_running", "Answers are already being scored. Wait for that to finish", 409)
     if run.source == "sdk" and not any(r["answer"] for r in run.results):
         raise AppError("no_answers", "Your app did not return any answers to score", 409)
-    judge.make_scorer()  # fail now if the provider is not configured
+    get_chat_model() if checks_only else judge.make_scorer()  # fail now if the provider is not configured
     run.status, run.judged, run.error = "running", 0, None
     db.commit()
     db.refresh(run)
@@ -188,42 +202,42 @@ def _judge_key(result: dict, answer: str | None) -> str:
         get_settings().llm_model,
         result["question"],
         result["expected_answer"],
+        result.get("expects_refusal"),
         [c["content"] for c in result["chunks"]],
         answer,  # None for index runs, where the answer is generated from the chunks
+        SYSTEM_PROMPT if answer is None else None,  # a new prompt must not reuse old answers
     ]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def judge_run(engine: Engine, eval_id: uuid.UUID) -> None:
+def judge_run(engine: Engine, eval_id: uuid.UUID, checks_only: bool = False) -> None:
     """Background task. Saves after every question, so a stopped job can be resumed."""
     with Session(engine) as db:
         run = db.get(EvalRun, eval_id)
         if run is None:
             return
         try:
-            asyncio.run(_judge_all(db, run))
+            asyncio.run(_judge_all(db, run, checks_only))
             run.status = "done"
         except Exception as error:
             log.exception("Scoring stopped")
             db.rollback()
             run.status = "failed"
             run.error = (
-                "Stopped: the provider refused or rate limited the request. Press Score answers to continue"
+                "Stopped: the provider refused or rate limited the request. Press the button again to continue"
                 if judge.is_fatal(error)
                 else "Scoring failed. See the server log"
             )
         db.commit()
 
 
-async def _judge_all(db: Session, run: EvalRun) -> None:
-    score = judge.make_scorer()
+async def _judge_all(db: Session, run: EvalRun, checks_only: bool) -> None:
+    """With checks_only, only generate missing answers (one request each) and run the exact checks."""
+    score = None if checks_only else judge.make_scorer()
     llm = get_chat_model() if run.source == "index" else None
-    cache = {
-        r["judge_key"]: r
-        for other in list_evals(db, run.project_id)
-        for r in other.results
-        if r.get("judge_key")
-    }
+    saved_results = [r for other in list_evals(db, run.project_id) for r in other.results]
+    cache = {r["judge_key"]: r for r in saved_results if r.get("judge_key")}
+    answers = {r["answer_key"]: r["answer"] for r in saved_results if r.get("answer_key")}
     results = [dict(r) for r in run.results]
     for position, result in enumerate(results):
         key = _judge_key(result, None if llm else result["answer"])
@@ -233,8 +247,17 @@ async def _judge_all(db: Session, run: EvalRun) -> None:
             result |= {k: saved.get(k) for k in ("answer", "faithfulness", "relevancy", "correctness", "judge_key")}
         else:
             if llm and not result["answer"]:
-                result["answer"] = str(generate(llm, result["question"], contexts).content)[:32_000]
-            if result["answer"]:
+                result["answer"] = answers.get(key) or str(generate(llm, result["question"], contexts).content)[:32_000]
+                result["answer_key"] = key
+                answers[key] = result["answer"]
+                run.results = [dict(r) for r in results]  # keep the answer even if judging is rate limited
+                db.commit()
+            if checks_only:
+                pass
+            elif result["answer"] and result.get("expects_refusal"):
+                result["judge_key"] = key  # checked exactly; judged scores would penalise a refusal
+                cache[key] = result
+            elif result["answer"]:
                 scores, errors = await score(result["question"], result["answer"], contexts, result["expected_answer"])
                 result |= scores | {"judge_errors": errors}
                 if not errors:  # incomplete scores are retried next time
@@ -246,6 +269,8 @@ async def _judge_all(db: Session, run: EvalRun) -> None:
         run.summary = metrics.summarize(results)
         run.judged = position + 1
         db.commit()
+    if checks_only:
+        run.judged = 0  # nothing was judged, so scoring stays available
 
 
 def fail_interrupted_scoring(engine: Engine) -> None:

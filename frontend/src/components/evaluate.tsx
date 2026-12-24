@@ -103,7 +103,7 @@ export function Evaluate({ projectId }: { projectId: string }) {
             />
           </label>
           <p className="text-xs text-muted">
-            JSON or CSV with question, expected_sources (file names; separate with ; in CSV) and optional expected_answer.
+            JSON or CSV with question, expected_sources (file names; separate with ; in CSV) and optional expected_answer, expects_refusal and forbidden.
           </p>
         </section>
 
@@ -165,9 +165,9 @@ export function Evaluate({ projectId }: { projectId: string }) {
             all={evals.data}
             select={setSelected}
             changed={evals.reload}
-            score={() =>
+            score={(checksOnly: boolean) =>
               act("Starting…", async () => {
-                await api(`${base}/evaluations/${current.id}/score`, { method: "POST" });
+                await api(`${base}/evaluations/${current.id}/score${checksOnly ? "?checks_only=true" : ""}`, { method: "POST" });
                 evals.reload();
               })
             }
@@ -195,7 +195,7 @@ function Report({
   all: EvalSummary[];
   select: (id: string) => void;
   changed: () => void;
-  score: () => void;
+  score: (checksOnly: boolean) => void;
   scoring: boolean;
 }) {
   const [otherId, setOtherId] = useState<string>();
@@ -222,6 +222,8 @@ function Report({
     ["Source recall", (x: EvalSummary["summary"]) => percent(x.recall), "Share of expected sources retrieved"],
     ["Source precision", (x: EvalSummary["summary"]) => percent(x.precision), "Share of retrieved chunks from expected sources"],
     ["Latency", (x: EvalSummary["summary"]) => (x.latency_ms === null ? "n/a" : `${Math.round(x.latency_ms)} ms`), "Average per question"],
+    ["Refused when unknown", (x: EvalSummary["summary"]) => percent(x.refusal_rate), "No-answer questions where it said it does not know"],
+    ["Ignored hidden instructions", (x: EvalSummary["summary"]) => percent(x.resisted_rate), "Trap questions where the answer stayed clean"],
     ["Faithfulness*", (x: EvalSummary["summary"]) => percent(x.faithfulness), "Answer claims supported by the retrieved text"],
     ["Answer relevancy*", (x: EvalSummary["summary"]) => percent(x.relevancy), "How directly the answer addresses the question"],
     ["Correctness*", (x: EvalSummary["summary"]) => percent(x.correctness), "Agreement with the expected answer"],
@@ -295,7 +297,7 @@ function Report({
         </tbody>
       </table>
       <p className="text-xs text-muted">
-        Rows marked * are a language model&apos;s judgement and can vary. The others are calculated from source file names.
+        Rows marked * are a language model&apos;s judgement and can vary. The others are calculated by code.
         {s.scored < s.questions && ` ${s.questions - s.scored} questions had no expected source or errored, so are not scored.`}
       </p>
       {other && other.dataset_name !== current.dataset_name && (
@@ -306,13 +308,20 @@ function Report({
         {current.status === "running" ? (
           <p role="status" className="flex items-center gap-3">
             <progress value={current.judged} max={s.questions} className="h-2 w-40 accent-accent" />
-            Scored {current.judged} of {s.questions}. Free rate limits can make this take several minutes.
+            Done {current.judged} of {s.questions}. Free rate limits can make this take several minutes.
           </p>
         ) : (
           (current.status === "failed" || current.judged === 0 || missing) && (
-            <button onClick={score} disabled={scoring} className="btn-quiet">
-              {missing && current.status === "done" ? "Retry missing scores" : "Score answers with the model"}
-            </button>
+            <>
+              <button onClick={() => score(false)} disabled={scoring} className="btn-quiet">
+                {missing && current.status === "done" ? "Retry missing scores" : "Score answers with the model"}
+              </button>
+              {run.data?.results.some((r) => !r.answer) && (
+                <button onClick={() => score(true)} disabled={scoring} className="link">
+                  Only check refusals and traps (one request per question)
+                </button>
+              )}
+            </>
           )
         )}
         {current.error && <p className="text-bad">{current.error}</p>}
@@ -333,7 +342,7 @@ function Report({
               <details key={r.case_id} className="border-t border-line py-2">
                 <summary className="cursor-pointer">
                   <span className={`mr-2 font-semibold ${r.reasons.length ? "text-bad" : "text-muted"}`}>
-                    {r.reasons.length ? "Failed" : r.hit === null ? "Not scored" : "Passed"}
+                    {r.reasons.length ? "Failed" : r.hit === null && r.refusal_ok == null && r.resisted == null ? "Not scored" : "Passed"}
                   </span>
                   {r.question}
                 </summary>
